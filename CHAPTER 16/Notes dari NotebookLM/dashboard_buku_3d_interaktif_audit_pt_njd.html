@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="id" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buku 3D Interaktif: Audit Siklus Penjualan & Penagihan — PT Nusantara Jaya Distrindo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-desk: #e5dfd1;
+      --paper-bg: #faf8f3;
+      --paper-card: #ffffff;
+      --paper-muted: #f0ece1;
+      --paper-deep: #e2dcd0;
+      --ink-main: #181a1d;
+      --ink-sub: #52565e;
+      --border-ink: #181a1d;
+      --border-soft: #d6cfc0;
+      --accent-gold: #f2b705;
+      --accent-teal: #1d5b6e;
+      --accent-sage: #246b4f;
+      --accent-rust: #b92b27;
+      --spine-shadow: rgba(24, 26, 29, 0.22);
+      --book-shadow: 0 24px 54px -14px rgba(24, 26, 29, 0.28), 0 8px 20px -6px rgba(24, 26, 29, 0.14);
+    }
+
+    [data-theme="dark"] {
+      --bg-desk: #0b0e12;
+      --paper-bg: #13171d;
+      --paper-card: #191e26;
+      --paper-muted: #212731;
+      --paper-deep: #2a313d;
+      --ink-main: #f3f1eb;
+      --ink-sub: #9ea5b0;
+      --border-ink: #e5e2d9;
+      --border-soft: #2e3643;
+      --accent-gold: #f2b705;
+      --accent-teal: #66c2de;
+      --accent-sage: #52c494;
+      --accent-rust: #f46a64;
+      --spine-shadow: rgba(0, 0, 0, 0.65);
+      --book-shadow: 0 28px 60px -14px rgba(0, 0, 0, 0.75);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: var(--bg-desk);
+      color: var(--ink-main);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+
+    .font-serif-editorial { font-family: 'Source Serif 4', serif; }
+    .font-mono-code { font-family: 'Geist Mono', monospace; font-variant-numeric: tabular-nums; }
+
+    /* 3D Perspective Stage & Realistic Open Book */
+    .stage-3d {
+      perspective: 2400px;
+      position: relative;
+    }
+
+    .book-wrapper {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: var(--book-shadow);
+      border-radius: 10px;
+      background: var(--paper-bg);
+      border: 1px solid var(--border-soft);
+    }
+
+    /* Stacked Paper Edges Effect (3D Book Thickness) */
+    .book-wrapper::before,
+    .book-wrapper::after {
+      content: "";
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      width: 10px;
+      z-index: -1;
+      border-radius: 3px;
+      background: repeating-linear-gradient(
+        to right,
+        var(--paper-bg) 0px,
+        var(--paper-bg) 2px,
+        var(--border-soft) 2px,
+        var(--border-soft) 3px
+      );
+      border: 1px solid var(--border-soft);
+    }
+    .book-wrapper::before { left: -9px; box-shadow: -3px 4px 10px rgba(0,0,0,0.12); }
+    .book-wrapper::after { right: -9px; box-shadow: 3px 4px 10px rgba(0,0,0,0.12); }
+
+    /* Dynamic 3D Page Flip Sheet Overlay */
+    .flip-leaf {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 50%;
+      pointer-events: none;
+      transform-style: preserve-3d;
+      z-index: 40;
+      opacity: 0;
+      background: linear-gradient(90deg, var(--paper-muted) 0%, var(--paper-card) 35%, var(--paper-bg) 100%);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.22);
+    }
+
+    .flip-leaf.flip-forward {
+      right: 0;
+      transform-origin: left center;
+      animation: pageFlipNext 0.62s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    }
+
+    .flip-leaf.flip-backward {
+      left: 0;
+      transform-origin: right center;
+      animation: pageFlipPrev 0.62s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    }
+
+    @keyframes pageFlipNext {
+      0% { opacity: 0.95; transform: rotateY(0deg); }
+      45% { opacity: 1; transform: rotateY(-95deg); }
+      100% { opacity: 0; transform: rotateY(-180deg); }
+    }
+
+    @keyframes pageFlipPrev {
+      0% { opacity: 0.95; transform: rotateY(0deg); }
+      45% { opacity: 1; transform: rotateY(95deg); }
+      100% { opacity: 0; transform: rotateY(180deg); }
+    }
+
+    /* Central Spine Gradient */
+    .spine-crease {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 28px;
+      transform: translateX(-50%);
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(0,0,0,0.04) 28%,
+        var(--spine-shadow) 50%,
+        rgba(0,0,0,0.04) 72%,
+        transparent 100%
+      );
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .left-page-ruled {
+      background-color: var(--paper-bg);
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent,
+        transparent 31px,
+        var(--paper-muted) 31px,
+        var(--paper-muted) 32px
+      );
+      background-size: 100% 32px;
+    }
+
+    .right-page-surface {
+      background-color: var(--paper-card);
+    }
+
+    /* 3D Pop-up Diorama Stage inside Pages */
+    .diorama-3d {
+      perspective: 1200px;
+      background: var(--paper-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+
+    .diorama-floor {
+      transform-style: preserve-3d;
+      transform: rotateX(12deg);
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      background: linear-gradient(180deg, var(--paper-muted) 0%, var(--paper-card) 100%);
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      padding: 0.875rem;
+      box-shadow: 0 14px 26px -12px var(--spine-shadow);
+    }
+
+    .diorama-3d.tilted .diorama-floor {
+      transform: rotateX(22deg) rotateY(-7deg);
+    }
+
+    .pop-card {
+      background: var(--paper-card);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 6px;
+      padding: 0.65rem;
+      transform: translateZ(16px);
+      box-shadow: 4px 8px 0 var(--border-soft);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      cursor: pointer;
+    }
+
+    .pop-card:hover, .pop-card.active {
+      transform: translateZ(30px) translateY(-3px);
+      box-shadow: 6px 13px 0 var(--accent-gold);
+    }
+
+    /* 3D Paper Flap (Tebak Lalu Buka) */
+    .flap-container {
+      perspective: 1000px;
+      border: 1px dashed var(--border-ink);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--paper-card);
+    }
+
+    .flap-btn {
+      width: 100%;
+      text-align: left;
+      padding: 0.875rem 1rem;
+      background: var(--paper-muted);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      transition: background-color 0.2s ease;
+    }
+
+    .flap-btn:hover { background: var(--paper-deep); }
+
+    .flap-body {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transform: rotateX(-24deg);
+      transform-origin: top center;
+      transition: max-height 0.45s ease, opacity 0.3s ease, transform 0.45s ease;
+      background: var(--paper-card);
+    }
+
+    .flap-container.open .flap-body {
+      max-height: 480px;
+      opacity: 1;
+      transform: rotateX(0deg);
+      padding: 0.875rem 1rem;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* Three.js Canvas Container */
+    #three-rig-container {
+      width: 100%;
+      height: 310px;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #1a2830 0%, #0d1317 100%);
+      border: 1px solid var(--border-soft);
+      cursor: grab;
+    }
+    #three-rig-container:active { cursor: grabbing; }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-soft); border-radius: 999px; }
+
+    @media (max-width: 1024px) {
+      .spine-crease, .book-wrapper::before, .book-wrapper::after, .flip-leaf {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-4 px-3 sm:px-6 lg:px-8">
+
+  <div class="max-w-7xl mx-auto">
+    <!-- Top Dossier & Book Control Header -->
+    <header class="rounded-xl p-4 sm:p-5 mb-4 border" style="background: var(--paper-bg); border-color: var(--border-soft); border-top: 4px solid var(--border-ink);">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b" style="border-color: var(--border-soft);">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 text-xs font-bold uppercase tracking-wider rounded" style="background: var(--accent-gold); color: #181a1d;">
+            KAP Artharaya & Rekan · Arens Ed. 18 Bab 14
+          </span>
+          <span class="font-mono-code text-xs uppercase tracking-wide" style="color: var(--ink-sub);">
+            Klien: PT Nusantara Jaya Distrindo (PT NJD) · Per 31 Des 2023 · SPAP / SA 320 / PSAK 72
+          </span>
+        </div>
+        <div class="font-mono-code text-xs font-semibold" id="global-progress-pill" style="color: var(--accent-teal);">
+          KKP Stempel: 0/6 · AJE Aktif: 5/5 · Skor Ujian: —
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="font-serif-editorial text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
+            Dashboard Buku 3D Interaktif: Audit Siklus Penjualan & Penagihan
+          </h1>
+          <p class="text-sm sm:text-base mt-1 font-medium" style="color: var(--accent-teal);">
+            Integrasi Anatomi Rig Inspeksi Mekanis 3D, Kertas Kerja C-100/D-100, Lab Forensik TRX-01–06 & Simulasi Opini SA 705
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="toggleFocusLab()" id="btn-focus-lab" class="px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition flex items-center gap-1.5" style="background: var(--paper-card); border-color: var(--border-soft);">
+            <span>Mode Fokus Lab</span>
+          </button>
+          <button type="button" onclick="toggleSound()" id="btn-sound" class="px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition flex items-center gap-1.5" style="background: var(--paper-card); border-color: var(--border-soft);">
+            <span id="lbl-sound">Audio: Aktif</span>
+          </button>
+          <button type="button" onclick="toggleTheme()" id="btn-theme" class="px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition flex items-center gap-1.5" style="background: var(--paper-card); border-color: var(--border-soft);">
+            <span id="lbl-theme">Mode Gelap</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 6-Chapter Bookmark Tabs -->
+    <nav class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-4" aria-label="Daftar Bab Buku 3D">
+      <button type="button" onclick="turnToPage(1)" id="tab-1" class="chap-bookmark text-left p-2.5 rounded-t-lg border-b-4 transition">
+        <div class="font-mono-code text-[11px] uppercase font-bold" style="color: var(--accent-teal);">Bab 01 · Anatomi</div>
+        <div class="text-xs sm:text-sm font-bold truncate">Rig 3D & Saldo PT NJD</div>
+      </button>
+      <button type="button" onclick="turnToPage(2)" id="tab-2" class="chap-bookmark text-left p-2.5 rounded-t-lg border-b-4 transition">
+        <div class="font-mono-code text-[11px] uppercase font-bold" style="color: var(--accent-teal);">Bab 02 · SA 320</div>
+        <div class="text-xs sm:text-sm font-bold truncate">Materialitas & Arah Uji</div>
+      </button>
+      <button type="button" onclick="turnToPage(3)" id="tab-3" class="chap-bookmark text-left p-2.5 rounded-t-lg border-b-4 transition">
+        <div class="font-mono-code text-[11px] uppercase font-bold" style="color: var(--accent-teal);">Bab 03 · Forensik</div>
+        <div class="text-xs sm:text-sm font-bold truncate">6 Sampel TRX-01–06</div>
+      </button>
+      <button type="button" onclick="turnToPage(4)" id="tab-4" class="chap-bookmark text-left p-2.5 rounded-t-lg border-b-4 transition">
+        <div class="font-mono-code text-[11px] uppercase font-bold" style="color: var(--accent-teal);">Bab 04 · Koreksi</div>
+        <div class="text-xs sm:text-sm font-bold truncate">AJE 01–05 & Lead C-100</div>
+      </button>
+      <button type="button" onclick="turnToPage(5)" id="tab-5" class="chap-bookmark text-left p-2.5 rounded-t-lg border-b-4 transition">
+        <div class="font-mono-code text-[11px] uppercase font-bold" style="color: var(--accent-teal);">Bab 05 · COSO & SA 705</div>
+        <div class="text-xs sm:text-sm font-bold truncate">ERP, Risiko & Opini Audit</div>
+      </button>
+      <button type="button" onclick="turnToPage(6)" id="tab-6" class="chap-bookmark text-left p-2.5 rounded-t-lg border-b-4 transition">
+        <div class="font-mono-code text-[11px] uppercase font-bold" style="color: var(--accent-teal);">Bab 06 · Ujian</div>
+        <div class="text-xs sm:text-sm font-bold truncate">Sertifikasi & Ekspor KKP</div>
+      </button>
+    </nav>
+
+    <!-- 3D OPEN BOOK STAGE -->
+    <main class="stage-3d" id="stage-3d">
+      <div class="book-wrapper grid grid-cols-1 lg:grid-cols-12 overflow-hidden" id="book-wrapper">
+        <div class="spine-crease"></div>
+        <div class="flip-leaf" id="flip-leaf"></div>
+
+        <!-- =====================================================================
+             BAB 1: ANATOMI RIG INSPEKSI 3D & GAMBARAN SIKLUS PENJUALAN PT NJD
+             ===================================================================== -->
+        <section id="page-1-left" class="page-panel lg:col-span-5 left-page-ruled p-5 sm:p-7 border-b lg:border-b-0 lg:border-r" style="border-color: var(--border-soft);">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Bab 01 · Arens Ch. 14 & Rig Presisi</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 01</span>
+          </div>
+
+          <h2 class="font-serif-editorial text-xl sm:text-2xl font-bold mb-3 leading-snug">
+            Anatomi Rig Inspeksi Audit & Misteri Piutang PT NJD
+          </h2>
+          <p class="text-sm leading-relaxed mb-3">
+            Per 31 Desember 2023, Laporan Keuangan <em>Unaudited</em> <strong>PT Nusantara Jaya Distrindo (PT NJD)</strong> mencatat kenaikan Penjualan Bruto 14,5% menjadi <strong>Rp14.650.000.000</strong> dan Laba Sebelum Pajak (EBT) <strong>Rp1.865.000.000</strong>. Namun, saldo Piutang Usaha Bruto melonjak 48% dari Rp1,250 M menjadi <strong>Rp1.850.000.000</strong>.
+          </p>
+          <p class="text-sm leading-relaxed mb-4">
+            Mengacu pada kerangka <strong>Alvin A. Arens et al. (Ed. 18, Bab 14)</strong>, siklus penjualan dan penagihan terdiri atas <strong>5 kelas transaksi</strong> (Penjualan, Penerimaan Kas, Retur/Potongan, Penghapusan Piutang, dan Estimasi Beban Kerugian Piutang) serta <strong>8 fungsi bisnis</strong> yang kami wujudkan dalam model mekanis 3D interaktif di halaman sebelah.
+          </p>
+
+          <div class="p-3.5 rounded-r-lg mb-4 border-l-4" style="background: var(--paper-muted); border-color: var(--accent-gold);">
+            <div class="font-mono-code text-xs font-bold uppercase mb-1" style="color: var(--accent-teal);">Pemetaan Komponen Rig Inspeksi 3D</div>
+            <ul class="text-xs space-y-1 list-disc pl-4">
+              <li><strong>Baseplate (GL 11200):</strong> Fondasi rekonsiliasi GL & Subledger (Rp1.850 Jt).</li>
+              <li><strong>Katup Kredit (C1):</strong> Mengawasi plafon Rp100 Jt (anomali override TRX-02).</li>
+              <li><strong>Gerbang Cutoff (C5):</strong> Sensor pisah batas FOB Destination (TRX-03).</li>
+              <li><strong>Kereta Rel Ganda:</strong> Jalur Vouching (Occurrence) & Tracing (Completeness).</li>
+              <li><strong>Dial Harga (C7):</strong> Kalibrasi harga vs Master Price Rp50.000 (TRX-06).</li>
+            </ul>
+          </div>
+
+          <div class="flap-container" id="flap-1">
+            <button type="button" class="flap-btn" onclick="toggleFlap(1)">
+              <div>
+                <span class="inline-block px-2 py-0.5 text-[10px] font-mono-code uppercase font-bold rounded mb-1" style="background: var(--ink-main); color: var(--paper-bg);">
+                  Tebak Lalu Buka · Praduga SA 240
+                </span>
+                <div class="text-xs sm:text-sm font-bold">
+                  Buku Pembantu Piutang (AR Subledger) PT NJD cocok tepat Rp1.850.000.000 (selisih Rp0) dengan Buku Besar Akun 11200. Apakah saldo piutang otomatis bebas dari salah saji material?
+                </div>
+              </div>
+              <span class="font-mono-code text-xs font-bold shrink-0" style="color: var(--accent-teal);" id="flap-lbl-1">Buka</span>
+            </button>
+            <div class="flap-body">
+              <p class="text-xs sm:text-sm leading-relaxed m-0">
+                <strong>Tidak!</strong> Kecocokan Subledger dan General Ledger hanya membuktikan tujuan <em>Posting & Summarization (Detail Tie-in)</em> secara matematis internal. Jika faktur fiktif (<strong>TRX-04</strong>) atau penjualan prematur (<strong>TRX-03</strong>) dibukukan ke jurnal maupun subledger, keduanya tetap seimbang Rp1,850 M namun sama-sama lebih saji (<em>overstated</em>).
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-1-right" class="page-panel lg:col-span-7 right-page-surface p-5 sm:p-7">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Lab Interaktif 01 · Model Rig 3D & Laporan Keuangan</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 02</span>
+          </div>
+
+          <!-- Interactive 3D Three.js Isometric Rig Viewport -->
+          <div class="mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="font-mono-code text-xs font-bold uppercase" style="color: var(--ink-sub);">
+                Rig Inspeksi 3D Interaktif (Seret untuk Memutar Sudut · Klik Tombol Stasiun)
+              </span>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" onclick="focusRigPart('all')" class="px-2 py-1 rounded text-[11px] font-mono-code font-semibold border" style="background: var(--paper-muted); border-color: var(--border-soft);">Reset Sudut</button>
+                <button type="button" onclick="focusRigPart('valve')" class="px-2 py-1 rounded text-[11px] font-mono-code font-semibold border" style="background: var(--paper-muted); border-color: var(--border-soft);">Katup C1</button>
+                <button type="button" onclick="focusRigPart('gate')" class="px-2 py-1 rounded text-[11px] font-mono-code font-semibold border" style="background: var(--paper-muted); border-color: var(--border-soft);">Gerbang C5</button>
+                <button type="button" onclick="focusRigPart('gantry')" class="px-2 py-1 rounded text-[11px] font-mono-code font-semibold border" style="background: var(--paper-muted); border-color: var(--border-soft);">Kereta Rel</button>
+                <button type="button" onclick="focusRigPart('dial')" class="px-2 py-1 rounded text-[11px] font-mono-code font-semibold border" style="background: var(--paper-muted); border-color: var(--border-soft);">Dial C7</button>
+              </div>
+            </div>
+            <div id="three-rig-container" title="Seret mouse atau sentuh untuk memutar model Rig Inspeksi 3D">
+              <div id="rig-hud-overlay" class="absolute bottom-2.5 left-2.5 right-2.5 px-3 py-2 rounded text-xs font-mono-code flex flex-wrap justify-between items-center gap-2 pointer-events-none" style="background: rgba(12, 18, 22, 0.85); color: #edf3f5; border: 1px solid rgba(99, 199, 214, 0.35);">
+                <span id="rig-hud-title">RIG PRESISI PT NJD: Siap Inspeksi (Baseplate GL 11200 = Rp1,850 M)</span>
+                <span class="text-[11px]" style="color: #63c7d6;">Drag 3D Orbit</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tabs: Laporan Keuangan / GL 11200 / AR Subledger -->
+          <div class="flex flex-wrap gap-1.5 mb-3 border-b pb-2" style="border-color: var(--border-soft);">
+            <button type="button" onclick="switchCh1Sub('lk')" id="ch1-btn-lk" class="px-3 py-1.5 rounded text-xs font-bold transition" style="background: var(--ink-main); color: var(--paper-bg);">
+              Laporan Keuangan 2023 vs 2022
+            </button>
+            <button type="button" onclick="switchCh1Sub('gl')" id="ch1-btn-gl" class="px-3 py-1.5 rounded text-xs font-bold border transition" style="background: var(--paper-muted); border-color: var(--border-soft);">
+              General Ledger 11200 (Des)
+            </button>
+            <button type="button" onclick="switchCh1Sub('sub')" id="ch1-btn-sub" class="px-3 py-1.5 rounded text-xs font-bold border transition" style="background: var(--paper-muted); border-color: var(--border-soft);">
+              AR Subledger & Plafon
+            </button>
+          </div>
+
+          <!-- Panel LK -->
+          <div id="ch1-sub-lk">
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <div class="p-2.5 rounded border" style="background: var(--paper-bg); border-color: var(--border-soft); border-top: 2px solid var(--border-ink);">
+                <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Piutang Bruto</div>
+                <div class="font-serif-editorial text-base sm:text-lg font-bold">Rp1.850 Jt</div>
+                <div class="text-[11px] font-semibold" style="color: var(--accent-rust);">+48,0% vs 2022</div>
+              </div>
+              <div class="p-2.5 rounded border" style="background: var(--paper-bg); border-color: var(--border-soft); border-top: 2px solid var(--border-ink);">
+                <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Penjualan Bruto</div>
+                <div class="font-serif-editorial text-base sm:text-lg font-bold">Rp14.650 Jt</div>
+                <div class="text-[11px] font-semibold" style="color: var(--accent-teal);">Margin Kotor 25%</div>
+              </div>
+              <div class="p-2.5 rounded border" style="background: var(--paper-bg); border-color: var(--border-soft); border-top: 2px solid var(--border-ink);">
+                <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Laba Sblm Pajak</div>
+                <div class="font-serif-editorial text-base sm:text-lg font-bold">Rp1.865 Jt</div>
+                <div class="text-[11px] font-semibold" style="color: var(--accent-sage);">Basis SA 320</div>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded border" style="border-color: var(--border-soft);">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr style="background: var(--paper-muted); border-bottom: 1.5px solid var(--border-ink);">
+                    <th class="p-2 text-left font-mono-code uppercase">Pos Laporan Keuangan (Unaudited)</th>
+                    <th class="p-2 text-right font-mono-code uppercase">31 Des 2023</th>
+                    <th class="p-2 text-right font-mono-code uppercase">31 Des 2022</th>
+                    <th class="p-2 text-right font-mono-code uppercase">Var</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--border-soft);">
+                  <tr><td class="p-2">Kas & Setara Kas</td><td class="p-2 text-right font-mono-code">Rp945.500.000</td><td class="p-2 text-right font-mono-code">Rp820.000.000</td><td class="p-2 text-right font-mono-code">+15,3%</td></tr>
+                  <tr class="font-bold"><td class="p-2">Piutang Usaha (Bruto)</td><td class="p-2 text-right font-mono-code">Rp1.850.000.000</td><td class="p-2 text-right font-mono-code">Rp1.250.000.000</td><td class="p-2 text-right font-mono-code" style="color:var(--accent-rust);">+48,0%</td></tr>
+                  <tr><td class="p-2">Cadangan Penurunan Nilai (CKPN)</td><td class="p-2 text-right font-mono-code">(Rp92.500.000)</td><td class="p-2 text-right font-mono-code">(Rp62.500.000)</td><td class="p-2 text-right font-mono-code">+48,0%</td></tr>
+                  <tr><td class="p-2">Persediaan Barang Dagang</td><td class="p-2 text-right font-mono-code">Rp2.450.000.000</td><td class="p-2 text-right font-mono-code">Rp2.100.000.000</td><td class="p-2 text-right font-mono-code">+16,7%</td></tr>
+                  <tr class="font-bold" style="background: var(--paper-muted);"><td class="p-2">Total Aset Lancar</td><td class="p-2 text-right font-mono-code">Rp5.278.000.000</td><td class="p-2 text-right font-mono-code">Rp4.202.500.000</td><td class="p-2 text-right font-mono-code">+25,6%</td></tr>
+                  <tr><td class="p-2">Penjualan Bruto (Kredit)</td><td class="p-2 text-right font-mono-code">Rp14.650.000.000</td><td class="p-2 text-right font-mono-code">Rp12.800.000.000</td><td class="p-2 text-right font-mono-code">+14,5%</td></tr>
+                  <tr><td class="p-2">Beban Pokok Penjualan (COGS)</td><td class="p-2 text-right font-mono-code">(Rp10.800.000.000)</td><td class="p-2 text-right font-mono-code">(Rp9.472.500.000)</td><td class="p-2 text-right font-mono-code">+14,0%</td></tr>
+                  <tr class="font-bold" style="background: var(--paper-muted);"><td class="p-2">Laba Sebelum Pajak (EBT)</td><td class="p-2 text-right font-mono-code">Rp1.865.000.000</td><td class="p-2 text-right font-mono-code">Rp1.682.500.000</td><td class="p-2 text-right font-mono-code">+10,8%</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Panel GL -->
+          <div id="ch1-sub-gl" class="hidden">
+            <div class="overflow-x-auto rounded border" style="border-color: var(--border-soft);">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr style="background: var(--paper-muted); border-bottom: 1.5px solid var(--border-ink);">
+                    <th class="p-2 text-left font-mono-code">Tgl</th>
+                    <th class="p-2 text-left font-mono-code">Bukti</th>
+                    <th class="p-2 text-left font-mono-code">Keterangan Mutasi Akun 11200</th>
+                    <th class="p-2 text-right font-mono-code">Debit</th>
+                    <th class="p-2 text-right font-mono-code">Kredit</th>
+                    <th class="p-2 text-right font-mono-code">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--border-soft);">
+                  <tr><td class="p-2 font-mono-code">01/12</td><td class="p-2 font-mono-code">—</td><td class="p-2">Saldo Awal Desember 2023</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">1.620.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">10/12</td><td class="p-2 font-mono-code">BKM-1201</td><td class="p-2">Pelunasan PT Barakah Mart</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">250.000.000</td><td class="p-2 text-right font-mono-code">1.370.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">23/12</td><td class="p-2 font-mono-code">INV-9101</td><td class="p-2">Penjualan PT Barakah Mart (TRX-01)</td><td class="p-2 text-right font-mono-code">120.000.000</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">1.490.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">24/12</td><td class="p-2 font-mono-code">INV-9105</td><td class="p-2">Penjualan PT Mitra Gemilang (TRX-06)</td><td class="p-2 text-right font-mono-code">88.000.000</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">1.578.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">28/12</td><td class="p-2 font-mono-code">BKM-1240</td><td class="p-2">Pelunasan PT Sumber Rejeki</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">150.000.000</td><td class="p-2 text-right font-mono-code">1.428.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">29/12</td><td class="p-2 font-mono-code">INV-9102</td><td class="p-2">Penjualan PT Sumber Rejeki (TRX-02)</td><td class="p-2 text-right font-mono-code">185.000.000</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">1.613.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">31/12</td><td class="p-2 font-mono-code">INV-9103</td><td class="p-2">Penjualan CV Sentosa Jaya (TRX-03)</td><td class="p-2 text-right font-mono-code">210.000.000</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">1.823.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">31/12</td><td class="p-2 font-mono-code">INV-9104</td><td class="p-2">Penjualan Toko Makmur Abadi (TRX-04)</td><td class="p-2 text-right font-mono-code">160.000.000</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">1.983.000.000</td></tr>
+                  <tr><td class="p-2 font-mono-code">31/12</td><td class="p-2 font-mono-code">MEM-1299</td><td class="p-2">Write-off Piutang Macet</td><td class="p-2 text-right font-mono-code">—</td><td class="p-2 text-right font-mono-code">133.000.000</td><td class="p-2 text-right font-mono-code">1.850.000.000</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Panel Subledger -->
+          <div id="ch1-sub-sub" class="hidden">
+            <div class="overflow-x-auto rounded border mb-2" style="border-color: var(--border-soft);">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr style="background: var(--paper-muted); border-bottom: 1.5px solid var(--border-ink);">
+                    <th class="p-2 text-left font-mono-code">Kode</th>
+                    <th class="p-2 text-left font-mono-code">Debitur</th>
+                    <th class="p-2 text-right font-mono-code">Plafon</th>
+                    <th class="p-2 text-right font-mono-code">Saldo 31/12</th>
+                    <th class="p-2 text-left font-mono-code">Status Risiko</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--border-soft);">
+                  <tr class="cursor-pointer hover:opacity-80" onclick="showDebtorNote('CUST-01')"><td class="p-2 font-mono-code">CUST-01</td><td class="p-2 font-semibold">PT Barakah Mart</td><td class="p-2 text-right font-mono-code">300 Jt</td><td class="p-2 text-right font-mono-code">340 Jt</td><td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold" style="background: #fef3c7; color: #92400e;">+40 Jt Plafon</span></td></tr>
+                  <tr class="cursor-pointer hover:opacity-80" onclick="showDebtorNote('CUST-02')"><td class="p-2 font-mono-code">CUST-02</td><td class="p-2 font-semibold">PT Sumber Rejeki</td><td class="p-2 text-right font-mono-code">100 Jt</td><td class="p-2 text-right font-mono-code">235 Jt</td><td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold" style="background: #fee2e2; color: #991b1b;">Override Kabag</span></td></tr>
+                  <tr class="cursor-pointer hover:opacity-80" onclick="showDebtorNote('CUST-03')"><td class="p-2 font-mono-code">CUST-03</td><td class="p-2 font-semibold">CV Sentosa Jaya</td><td class="p-2 text-right font-mono-code">500 Jt</td><td class="p-2 text-right font-mono-code">420 Jt</td><td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold" style="background: #fee2e2; color: #991b1b;">Cutoff 3 Jan</span></td></tr>
+                  <tr class="cursor-pointer hover:opacity-80" onclick="showDebtorNote('CUST-04')"><td class="p-2 font-mono-code">CUST-04</td><td class="p-2 font-semibold">Toko Makmur Abadi</td><td class="p-2 text-right font-mono-code">50 Jt</td><td class="p-2 text-right font-mono-code">160 Jt</td><td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold" style="background: #fee2e2; color: #991b1b;">Fraud SA 240</span></td></tr>
+                  <tr class="cursor-pointer hover:opacity-80" onclick="showDebtorNote('CUST-05')"><td class="p-2 font-mono-code">CUST-05</td><td class="p-2 font-semibold">PT Mitra Gemilang</td><td class="p-2 text-right font-mono-code">400 Jt</td><td class="p-2 text-right font-mono-code">380 Jt</td><td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold" style="background: #fef3c7; color: #92400e;">Unbilled & Harga</span></td></tr>
+                  <tr class="cursor-pointer hover:opacity-80" onclick="showDebtorNote('CUST-06')"><td class="p-2 font-mono-code">CUST-06</td><td class="p-2 font-semibold">Debitur Lainnya (10)</td><td class="p-2 text-right font-mono-code">600 Jt</td><td class="p-2 text-right font-mono-code">315 Jt</td><td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold" style="background: #e0f2fe; color: #075985;">Write-off 133 Jt</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="debtor-inspector-note" class="p-2.5 rounded text-xs border" style="background: var(--paper-muted); border-color: var(--border-soft);">
+              Klik baris debitur mana pun pada tabel untuk menelusuri mutasi Desember dan titik lemah pengendaliannya.
+            </div>
+          </div>
+        </section>
+
+        <!-- =====================================================================
+             BAB 2: MATERIALITAS SA 320 & ARAH PENGUJIAN VOUCHING VS TRACING
+             ===================================================================== -->
+        <section id="page-2-left" class="page-panel hidden lg:col-span-5 left-page-ruled p-5 sm:p-7 border-b lg:border-b-0 lg:border-r" style="border-color: var(--border-soft);">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Bab 02 · SA 320 & Direction of Tests</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 03</span>
+          </div>
+
+          <h2 class="font-serif-editorial text-xl sm:text-2xl font-bold mb-3 leading-snug">
+            Kompas Materialitas SA 320 & Rel Ganda Vouching vs Tracing
+          </h2>
+          <p class="text-sm leading-relaxed mb-3">
+            Berdasarkan Laba Sebelum Pajak (EBT) PT NJD sebesar <strong>Rp1.865.000.000</strong>, auditor mengkalibrasi tiga tingkat ambang toleransi: <em>Planning Materiality</em> (PM = 5% EBT = <strong>Rp93.250.000</strong>), <em>Performance Materiality</em> (TE = 75% PM = <strong>Rp69.937.500</strong>), dan batas sepele <em>SUM Threshold</em> (5% TE = <strong>Rp3.496.875</strong>).
+          </p>
+          <p class="text-sm leading-relaxed mb-4">
+            Sesuai <strong>Arens Bab 14</strong>, bukti audit transaksi dikumpulkan melalui dua arah berlawanan: <strong>Vouching</strong> (ditarik mundur dari Jurnal Penjualan → Faktur → BOL → PO untuk membuktikan <em>Occurrence</em>) dan <strong>Tracing</strong> (ditelusuri maju dari Surat Jalan/BOL → Faktur → Jurnal untuk membuktikan <em>Completeness</em>).
+          </p>
+
+          <div class="p-3.5 rounded-r-lg mb-4 border-l-4" style="background: var(--paper-muted); border-color: var(--accent-teal);">
+            <div class="font-mono-code text-xs font-bold uppercase mb-1" style="color: var(--accent-teal);">Pohon Keputusan Evaluasi Salah Saji (SA 320)</div>
+            <div class="text-xs space-y-1">
+              <div><strong>1. Selisih ≤ Rp3.496.875 (SUM):</strong> Diabaikan (<em>clearly inconsequential</em>).</div>
+              <div><strong>2. Rp3.496.875 &lt; Selisih ≤ Rp69.937.500 (TE):</strong> Dicatat pada <em>Schedule of Unadjusted Misstatements</em> (SUM).</div>
+              <div><strong>3. Selisih &gt; Rp69.937.500 (TE):</strong> Wajib menerbitkan Usulan Jurnal Penyesuaian (<strong>Proposed AJE</strong>) & memperluas sampel.</div>
+            </div>
+          </div>
+
+          <div class="flap-container" id="flap-2">
+            <button type="button" class="flap-btn" onclick="toggleFlap(2)">
+              <div>
+                <span class="inline-block px-2 py-0.5 text-[10px] font-mono-code uppercase font-bold rounded mb-1" style="background: var(--ink-main); color: var(--paper-bg);">
+                  Tebak Lalu Buka · Arah Pengujian
+                </span>
+                <div class="text-xs sm:text-sm font-bold">
+                  Pada TRX-05, barang telah dikirim dan diterima PT Mitra Gemilang per 20 Desember 2023 (BOL-4395), namun bagian penagihan lupa menerbitkan faktur. Bisakah prosedur Vouching dari Jurnal Penjualan menemukan kesalahan ini?
+                </div>
+              </div>
+              <span class="font-mono-code text-xs font-bold shrink-0" style="color: var(--accent-teal);" id="flap-lbl-2">Buka</span>
+            </button>
+            <div class="flap-body">
+              <p class="text-xs sm:text-sm leading-relaxed m-0">
+                <strong>Tidak mungkin!</strong> Karena faktur belum terbit dan belum dijurnal, transaksi tersebut tidak ada dalam populasi Jurnal Penjualan. Auditor harus melakukan <strong>Tracing</strong> mulai dari urutan fisik Surat Jalan (BOL-4395) di gudang menuju ke Jurnal Penjualan untuk menguji asersi <em>Completeness</em>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-2-right" class="page-panel hidden lg:col-span-7 right-page-surface p-5 sm:p-7">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Lab Interaktif 02 · Simulasi Rel Ganda & Kalkulator SA 320</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 04</span>
+          </div>
+
+          <!-- Diorama 3D Vouching vs Tracing -->
+          <div class="diorama-3d mb-4" id="diorama-ch2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="font-mono-code text-xs font-bold uppercase" style="color: var(--accent-teal);">
+                Diorama Pop-Up 3D: Dual-Rail Gantry (Vouching vs Tracing)
+              </span>
+              <div class="flex gap-1.5">
+                <button type="button" onclick="simulateRail('vouching')" class="px-3 py-1.5 rounded text-xs font-bold border" style="background: var(--paper-card); border-color: var(--border-ink);">
+                  ← Jalankan Vouching
+                </button>
+                <button type="button" onclick="simulateRail('tracing')" class="px-3 py-1.5 rounded text-xs font-bold border" style="background: var(--paper-card); border-color: var(--border-ink);">
+                  Jalankan Tracing →
+                </button>
+              </div>
+            </div>
+            <div class="diorama-floor">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5">
+                <div class="pop-card" id="rail-node-1">
+                  <div class="font-mono-code text-[10px] uppercase font-bold" style="color: var(--accent-teal);">1. Sumber Fisik</div>
+                  <div class="font-serif-editorial font-bold text-sm">PO & BOL</div>
+                  <div class="font-mono-code text-[11px]" style="color: var(--ink-sub);">BOL-4395 / 4404</div>
+                </div>
+                <div class="pop-card" id="rail-node-2">
+                  <div class="font-mono-code text-[10px] uppercase font-bold" style="color: var(--accent-teal);">2. Penagihan</div>
+                  <div class="font-serif-editorial font-bold text-sm">Faktur (INV)</div>
+                  <div class="font-mono-code text-[11px]" style="color: var(--ink-sub);">INV-9104 / Unbilled</div>
+                </div>
+                <div class="pop-card" id="rail-node-3">
+                  <div class="font-mono-code text-[10px] uppercase font-bold" style="color: var(--accent-teal);">3. Pencatatan</div>
+                  <div class="font-serif-editorial font-bold text-sm">Jurnal Penjualan</div>
+                  <div class="font-mono-code text-[11px]" style="color: var(--ink-sub);">Sales Journal</div>
+                </div>
+                <div class="pop-card" id="rail-node-4">
+                  <div class="font-mono-code text-[10px] uppercase font-bold" style="color: var(--accent-teal);">4. Muara Saldo</div>
+                  <div class="font-serif-editorial font-bold text-sm">GL & Subledger</div>
+                  <div class="font-mono-code text-[11px]" style="color: var(--ink-sub);">Rp1.850.000.000</div>
+                </div>
+              </div>
+              <div id="rail-sim-output" class="p-2.5 rounded text-xs border" style="background: var(--paper-card); border-color: var(--border-soft);">
+                Klik <strong>Jalankan Vouching</strong> atau <strong>Jalankan Tracing</strong> untuk menguji deteksi kecurangan TRX-04 maupun pengiriman belum ditagih TRX-05.
+              </div>
+            </div>
+          </div>
+
+          <!-- Kalkulator Kalibrasi Materialitas SA 320 -->
+          <div class="p-4 rounded-lg border" style="background: var(--paper-bg); border-color: var(--border-soft);">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+              <h3 class="font-serif-editorial font-bold text-base m-0">Kalibrasi Toleransi Materialitas & Uji Salah Saji (SA 320)</h3>
+              <button type="button" onclick="resetMatCalc()" class="px-2.5 py-1 rounded text-xs font-mono-code font-semibold border" style="background: var(--paper-card); border-color: var(--border-soft);">
+                Reset EBT PT NJD (Rp1,865 M)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
+              <div>
+                <div class="flex justify-between text-xs font-mono-code font-bold mb-1">
+                  <span>Laba Sebelum Pajak (EBT)</span>
+                  <span id="mat-ebt-disp">Rp1.865.000.000</span>
+                </div>
+                <input type="range" id="mat-ebt-slider" min="500000000" max="4000000000" step="5000000" value="1865000000" oninput="updateMatCalc(this.value, null)" class="w-full accent-teal-700 cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-mono-code font-bold mb-1">
+                  <span>Nilai Temuan Salah Saji</span>
+                  <span id="mat-err-disp">Rp12.000.000</span>
+                </div>
+                <input type="range" id="mat-err-slider" min="500000" max="250000000" step="500000" value="12000000" oninput="updateMatCalc(null, this.value)" class="w-full accent-amber-600 cursor-pointer" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <div class="p-2.5 rounded border" style="background: var(--paper-card); border-color: var(--border-soft);">
+                <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Planning Mat. (5% EBT)</div>
+                <div class="font-mono-code font-bold text-sm" id="mat-pm-val">Rp93.250.000</div>
+              </div>
+              <div class="p-2.5 rounded border" style="background: var(--paper-card); border-color: var(--border-soft);">
+                <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Perf. Mat / TE (75% PM)</div>
+                <div class="font-mono-code font-bold text-sm" id="mat-te-val">Rp69.937.500</div>
+              </div>
+              <div class="p-2.5 rounded border" style="background: var(--paper-card); border-color: var(--border-soft);">
+                <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">SUM Threshold (5% TE)</div>
+                <div class="font-mono-code font-bold text-sm" id="mat-sum-val">Rp3.496.875</div>
+              </div>
+            </div>
+
+            <div id="mat-verdict-box" class="p-3 rounded text-xs font-medium border" style="background: var(--paper-card); border-color: var(--border-ink);"></div>
+            <div class="flex flex-wrap gap-1.5 mt-2.5">
+              <button type="button" onclick="setErrPreset(210000000)" class="px-2.5 py-1 rounded text-xs font-mono-code border" style="background: var(--paper-card); border-color: var(--border-soft);">Uji TRX-03 (Rp210 Jt)</button>
+              <button type="button" onclick="setErrPreset(95000000)" class="px-2.5 py-1 rounded text-xs font-mono-code border" style="background: var(--paper-card); border-color: var(--border-soft);">Uji TRX-05 (Rp95 Jt)</button>
+              <button type="button" onclick="setErrPreset(12000000)" class="px-2.5 py-1 rounded text-xs font-mono-code border" style="background: var(--paper-card); border-color: var(--border-soft);">Uji TRX-06 (Rp12 Jt)</button>
+              <button type="button" onclick="setErrPreset(2500000)" class="px-2.5 py-1 rounded text-xs font-mono-code border" style="background: var(--paper-card); border-color: var(--border-soft);">Uji Sepele (Rp2,5 Jt)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =====================================================================
+             BAB 3: BEDAH FORENSIK 6 SAMPEL TRANSAKSI (TRX-01 s.d. TRX-06)
+             ===================================================================== -->
+        <section id="page-3-left" class="page-panel hidden lg:col-span-5 left-page-ruled p-5 sm:p-7 border-b lg:border-b-0 lg:border-r" style="border-color: var(--border-soft);">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Bab 03 · KKP C.100 & D.100</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 05</span>
+          </div>
+
+          <h2 class="font-serif-editorial text-xl sm:text-2xl font-bold mb-3 leading-snug">
+            Bedah Forensik 6 Sampel Transaksi (TRX-01 s.d. TRX-06)
+          </h2>
+          <p class="text-sm leading-relaxed mb-3">
+            Dalam pengujian substantif transaksi penjualan kredit bulan Desember 2023, tim auditor menguji kecocokan bukti fisik (PO Pelanggan, Surat Jalan/BOL, Master Price List, dan Faktur) terhadap <strong>tujuan audit transaksi Arens</strong> dan prinsip pengalihan pengendalian <strong>PSAK 72</strong>.
+          </p>
+          <p class="text-sm leading-relaxed mb-4">
+            Hanya <strong>TRX-01 (PT Barakah Mart)</strong> yang lolos penuh. Lima sampel berikutnya mengungkap: pelampauan plafon kredit akibat <em>override</em> Kabag Pemasaran (<strong>TRX-02</strong>), pengakuan pendapatan prematur <em>FOB Destination</em> (<strong>TRX-03</strong>), indikasi penjualan fiktif tanpa PO & tanpa tanda terima (<strong>TRX-04</strong>), pengiriman belum ditagih (<strong>TRX-05</strong>), dan deviasi harga dari <em>Master Price List</em> (<strong>TRX-06</strong>).
+          </p>
+
+          <div class="p-3.5 rounded-r-lg mb-4 border-l-4" style="background: var(--paper-muted); border-color: var(--accent-rust);">
+            <div class="font-mono-code text-xs font-bold uppercase mb-1" style="color: var(--accent-rust);">Aturan Pengakuan Pendapatan PSAK 72</div>
+            <p class="text-xs leading-relaxed m-0">
+              Pada syarat kirim <strong>FOB Destination</strong>, pengendalian atas barang baru berpindah kepada pembeli saat barang tiba di gudang pembeli. Pengakuan penjualan saat truk baru berangkat dari gudang penjual per 31 Desember melanggar asersi <em>Cutoff & Occurrence</em>.
+            </p>
+          </div>
+
+          <div class="flap-container" id="flap-3">
+            <button type="button" class="flap-btn" onclick="toggleFlap(3)">
+              <div>
+                <span class="inline-block px-2 py-0.5 text-[10px] font-mono-code uppercase font-bold rounded mb-1" style="background: var(--ink-main); color: var(--paper-bg);">
+                  Tebak Lalu Buka · Kasus TRX-03 (Rp210 Jt)
+                </span>
+                <div class="text-xs sm:text-sm font-bold">
+                  Faktur INV-9103 untuk CV Sentosa Jaya diterbitkan 31 Desember 2023 dan barang sudah diangkut ekspedisi hari itu juga, namun baru tiba di Semarang 3 Januari 2024 (FOB Destination). Jurnal koreksi apa saja yang dibutuhkan?
+                </div>
+              </div>
+              <span class="font-mono-code text-xs font-bold shrink-0" style="color: var(--accent-teal);" id="flap-lbl-3">Buka</span>
+            </button>
+            <div class="flap-body">
+              <p class="text-xs sm:text-sm leading-relaxed m-0">
+                Membutuhkan <strong>dua jurnal berpasangan</strong>: (1) <strong>AJE-01</strong> membatalkan Penjualan Bruto & Piutang Usaha sebesar <strong>Rp210.000.000</strong> (PSAK 72), dan (2) <strong>AJE-02</strong> mengakui kembali Persediaan Barang Dalam Transit dan mengkredit HPP/COGS sebesar estimasi 75% × Rp210 Jt = <strong>Rp157.500.000</strong> (PSAK 14).
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-3-right" class="page-panel hidden lg:col-span-7 right-page-surface p-5 sm:p-7">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Lab Interaktif 03 · Meja Inspeksi Berkas Forensik 3D</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 06</span>
+          </div>
+
+          <!-- 6 Sample Selector Buttons -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 mb-3">
+            <button type="button" onclick="selectTrxSample('TRX-01')" id="trx-btn-TRX-01" class="p-2 rounded border text-left text-xs transition">
+              <div class="font-mono-code font-bold">TRX-01 · Rp120 Jt</div>
+              <div class="truncate" style="color: var(--ink-sub);">PT Barakah Mart</div>
+            </button>
+            <button type="button" onclick="selectTrxSample('TRX-02')" id="trx-btn-TRX-02" class="p-2 rounded border text-left text-xs transition">
+              <div class="font-mono-code font-bold">TRX-02 · Rp185 Jt</div>
+              <div class="truncate" style="color: var(--ink-sub);">PT Sumber Rejeki</div>
+            </button>
+            <button type="button" onclick="selectTrxSample('TRX-03')" id="trx-btn-TRX-03" class="p-2 rounded border text-left text-xs transition">
+              <div class="font-mono-code font-bold">TRX-03 · Rp210 Jt</div>
+              <div class="truncate" style="color: var(--ink-sub);">CV Sentosa Jaya</div>
+            </button>
+            <button type="button" onclick="selectTrxSample('TRX-04')" id="trx-btn-TRX-04" class="p-2 rounded border text-left text-xs transition">
+              <div class="font-mono-code font-bold">TRX-04 · Rp160 Jt</div>
+              <div class="truncate" style="color: var(--ink-sub);">Toko Makmur Abadi</div>
+            </button>
+            <button type="button" onclick="selectTrxSample('TRX-05')" id="trx-btn-TRX-05" class="p-2 rounded border text-left text-xs transition">
+              <div class="font-mono-code font-bold">TRX-05 · Rp95 Jt</div>
+              <div class="truncate" style="color: var(--ink-sub);">PT Mitra (Unbilled)</div>
+            </button>
+            <button type="button" onclick="selectTrxSample('TRX-06')" id="trx-btn-TRX-06" class="p-2 rounded border text-left text-xs transition">
+              <div class="font-mono-code font-bold">TRX-06 · Rp88 Jt</div>
+              <div class="truncate" style="color: var(--ink-sub);">PT Mitra (Harga)</div>
+            </button>
+          </div>
+
+          <!-- 3D Document Bundle Diorama -->
+          <div class="diorama-3d mb-3">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+              <span class="font-mono-code text-xs font-bold uppercase" id="trx-diorama-title" style="color: var(--accent-teal);">
+                Berkas 3D: TRX-01 — PT Barakah Mart (INV-9101)
+              </span>
+              <span id="trx-stamp-status" class="px-2 py-0.5 rounded text-[11px] font-mono-code font-bold" style="background: #e0f2fe; color: #075985;">
+                Belum Distempel
+              </span>
+            </div>
+            <div class="diorama-floor">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2.5" id="trx-docs-grid"></div>
+              <div class="p-2.5 rounded text-xs border" id="trx-forensic-note" style="background: var(--paper-card); border-color: var(--border-soft);"></div>
+            </div>
+          </div>
+
+          <!-- Auditor Stamping Panel -->
+          <div class="p-3.5 rounded-lg border" style="background: var(--paper-muted); border-color: var(--border-soft);">
+            <div class="font-mono-code text-xs font-bold uppercase mb-2" style="color: var(--accent-teal);">
+              Stempel Kertas Kerja Auditor (Uji Pemahaman Sampel)
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+              <div>
+                <label for="trx-sel-obj" class="block font-mono-code text-[11px] font-bold mb-1">Asersi / Tujuan Audit Terpengaruh</label>
+                <select id="trx-sel-obj" class="w-full p-2 rounded border text-xs" style="background: var(--paper-card); border-color: var(--border-soft);">
+                  <option value="">— Pilih Asersi / Tujuan Audit —</option>
+                  <option value="valid">Semua Asersi Terpenuhi (Valid)</option>
+                  <option value="credit">Otorisasi Kredit & Valuasi ECL (PSAK 71)</option>
+                  <option value="cutoff">Pisah Batas / Timing (Cutoff · PSAK 72)</option>
+                  <option value="occurrence">Keterjadian / Occurrence (Indikasi Fraud SA 240)</option>
+                  <option value="completeness">Kelengkapan / Completeness (Unbilled)</option>
+                  <option value="accuracy">Keakuratan / Accuracy (Deviasi Harga)</option>
+                </select>
+              </div>
+              <div>
+                <label for="trx-sel-act" class="block font-mono-code text-[11px] font-bold mb-1">Tindakan Materialitas (TE = Rp69,94 Jt)</label>
+                <select id="trx-sel-act" class="w-full p-2 rounded border text-xs" style="background: var(--paper-card); border-color: var(--border-soft);">
+                  <option value="">— Pilih Keputusan Audit —</option>
+                  <option value="pass">Lulus Uji (Tanpa Koreksi)</option>
+                  <option value="aje">Terbitkan Usulan Jurnal Penyesuaian (AJE)</option>
+                  <option value="sum">Catat ke Schedule of Unadjusted Misstatements (SUM)</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="verifyTrxStamp()" class="px-3.5 py-2 rounded text-xs font-bold uppercase tracking-wider" style="background: var(--ink-main); color: var(--paper-bg);">
+                Stempel Kertas Kerja
+              </button>
+              <button type="button" onclick="autoStampAllTrx()" class="px-3 py-2 rounded text-xs font-bold border" style="background: var(--paper-card); border-color: var(--border-soft);">
+                Tampilkan Semua Kunci Stempel
+              </button>
+              <span id="trx-stamp-msg" class="text-xs font-bold"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- =====================================================================
+             BAB 4: USULAN AJE 01-05 & LEAD SCHEDULE C-100 INTERAKTIF
+             ===================================================================== -->
+        <section id="page-4-left" class="page-panel hidden lg:col-span-5 left-page-ruled p-5 sm:p-7 border-b lg:border-b-0 lg:border-r" style="border-color: var(--border-soft);">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Bab 04 · Proposed AJE & Lead Schedule</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 07</span>
+          </div>
+
+          <h2 class="font-serif-editorial text-xl sm:text-2xl font-bold mb-3 leading-snug">
+            Lima Usulan Jurnal Penyesuaian (AJE) & Dampak Neraca
+          </h2>
+          <p class="text-sm leading-relaxed mb-3">
+            Untuk mengoreksi salah saji material yang melampaui ambang batas <em>Performance Materiality</em> (<strong>Rp69.937.500</strong>), auditor menerbitkan <strong>5 Usulan Jurnal Penyesuaian (AJE-01 s.d. AJE-05)</strong> pada Kertas Kerja Utama <strong>Lead Schedule C-100</strong>.
+          </p>
+          <p class="text-sm leading-relaxed mb-4">
+            Apabila seluruh AJE dibukukan oleh manajemen PT NJD, Penjualan Bruto turun bersih sebesar <strong>Rp275.000.000</strong> (dari Rp14,650 M menjadi <strong>Rp14,375 M</strong>), Piutang Usaha Bruto terkoreksi dari Rp1,850 M menjadi <strong>Rp1,575 M</strong>, Cadangan Kerugian Piutang naik menjadi <strong>Rp137,5 Jt</strong>, dan Laba Sebelum Pajak (EBT) turun bersih <strong>Rp285.000.000</strong> menjadi <strong>Rp1.580.000.000</strong>.
+          </p>
+
+          <div class="p-3.5 rounded-r-lg mb-4 border-l-4" style="background: var(--paper-muted); border-color: var(--accent-sage);">
+            <div class="font-mono-code text-xs font-bold uppercase mb-1" style="color: var(--accent-sage);">Ringkasan 5 Ayat Jurnal Penyesuaian</div>
+            <ul class="text-xs space-y-1.5 list-disc pl-4">
+              <li><strong>AJE-01 (PSAK 72):</strong> Dr. Penjualan Rp210 Jt / Cr. Piutang CV Sentosa Rp210 Jt.</li>
+              <li><strong>AJE-02 (PSAK 14):</strong> Dr. Persediaan Transit Rp157,5 Jt / Cr. COGS Rp157,5 Jt.</li>
+              <li><strong>AJE-03 (SA 240):</strong> Dr. Penjualan Rp160 Jt / Cr. Piutang Toko Makmur Rp160 Jt.</li>
+              <li><strong>AJE-04 (PSAK 72):</strong> Dr. Piutang Belum Ditagih Rp95 Jt / Cr. Penjualan Rp95 Jt.</li>
+              <li><strong>AJE-05 (PSAK 71):</strong> Dr. Beban Kerugian Piutang Rp45 Jt / Cr. CKPN Rp45 Jt.</li>
+            </ul>
+          </div>
+
+          <div class="flap-container" id="flap-4">
+            <button type="button" class="flap-btn" onclick="toggleFlap(4)">
+              <div>
+                <span class="inline-block px-2 py-0.5 text-[10px] font-mono-code uppercase font-bold rounded mb-1" style="background: var(--ink-main); color: var(--paper-bg);">
+                  Tebak Lalu Buka · Perbedaan AJE-05 vs SUM
+                </span>
+                <div class="text-xs sm:text-sm font-bold">
+                  Mengapa selisih harga TRX-06 sebesar Rp12.000.000 tidak dibuatkan AJE dan cukup masuk ke SUM, sedangkan override plafon TRX-02 tetap dibuatkan AJE-05 sebesar Rp45.000.000?
+                </div>
+              </div>
+              <span class="font-mono-code text-xs font-bold shrink-0" style="color: var(--accent-teal);" id="flap-lbl-4">Buka</span>
+            </button>
+            <div class="flap-body">
+              <p class="text-xs sm:text-sm leading-relaxed m-0">
+                Selisih harga TRX-06 (Rp12 Jt) adalah salah saji faktual tunggal di bawah <em>Performance Materiality</em> (Rp69,94 Jt) sehingga diakumulasi pada <strong>SUM</strong>. Sebaliknya, pada TRX-02, pemberian kredit melampaui plafon tanpa otorisasi kepada pelanggan menunggak (Rp235 Jt vs limit Rp100 Jt) menciptakan risiko gagal bayar ekspektasian (<strong>PSAK 71 / ECL</strong>) yang bersifat estimasi valuasi saldo bersama akun bermasalah lainnya, sehingga wajib dikoreksi melalui <strong>AJE-05 Rp45 Jt</strong>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-4-right" class="page-panel hidden lg:col-span-7 right-page-surface p-5 sm:p-7">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Lab Interaktif 04 · Tuas AJE 01–05 & Lead Schedule C-100</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 08</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="font-mono-code text-xs font-bold uppercase" style="color: var(--ink-sub);">
+              Tarik Tuas Jurnal Penyesuaian untuk Mengamati Saldo Auditan Real-Time:
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="setAjeBatch('all')" class="px-2.5 py-1 rounded text-xs font-bold" style="background: var(--ink-main); color: var(--paper-bg);">Setujui Semua (WTP)</button>
+              <button type="button" onclick="setAjeBatch('none')" class="px-2.5 py-1 rounded text-xs font-bold border" style="background: var(--paper-card); border-color: var(--border-soft);">Tolak Semua</button>
+              <button type="button" onclick="setAjeBatch('reject13')" class="px-2.5 py-1 rounded text-xs font-bold border" style="background: var(--paper-card); border-color: var(--border-soft);">Tolak AJE-01 & 03</button>
+            </div>
+          </div>
+
+          <!-- 5 Interactive AJE Switches -->
+          <div class="space-y-2 mb-4" id="aje-switches-container"></div>
+
+          <!-- Dynamic Lead Schedule C-100 Table -->
+          <div class="overflow-x-auto rounded border" style="border-color: var(--border-soft);">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr style="background: var(--paper-muted); border-bottom: 1.5px solid var(--border-ink);">
+                  <th class="p-2 text-left font-mono-code uppercase">Akun Lead Schedule (C-100)</th>
+                  <th class="p-2 text-right font-mono-code uppercase">Unadjusted (Rp)</th>
+                  <th class="p-2 text-right font-mono-code uppercase">Koreksi Net</th>
+                  <th class="p-2 text-right font-mono-code uppercase">Adjusted Auditan</th>
+                </tr>
+              </thead>
+              <tbody id="lead-c100-tbody" class="divide-y" style="border-color: var(--border-soft);"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- =====================================================================
+             BAB 5: PENGENDALIAN INTERNAL COSO, MODEL RISIKO & OPINI AUDIT SA 705
+             ===================================================================== -->
+        <section id="page-5-left" class="page-panel hidden lg:col-span-5 left-page-ruled p-5 sm:p-7 border-b lg:border-b-0 lg:border-r" style="border-color: var(--border-soft);">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Bab 05 · COSO, Audit Risk Model & SA 705</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 09</span>
+          </div>
+
+          <h2 class="font-serif-editorial text-xl sm:text-2xl font-bold mb-3 leading-snug">
+            Evaluasi COSO, Perluasan TDB & Perumusan Opini SA 705
+          </h2>
+          <p class="text-sm leading-relaxed mb-3">
+            Ditemukannya kelemahan pengendalian internal material (<em>control deficiencies</em> pada otorisasi plafon kredit, pisah batas FOB Destination, dan akses Master Price List) membuat auditor menetapkan <strong>Inherent Risk (IR) = TINGGI</strong> dan <strong>Control Risk (CR) = TINGGI</strong>.
+          </p>
+          <p class="text-sm leading-relaxed mb-4">
+            Berdasarkan rumus <em>Audit Risk Model</em> (<span class="font-mono-code">PDR = AAR / (IR × CR)</span>), <strong>Planned Detection Risk (PDR)</strong> diturunkan ke level <strong>SANGAT RENDAH</strong>. Akibatnya, auditor wajib memperluas pengujian rinci saldo (<em>Tests of Details of Balances / TDB</em>) melalui konfirmasi positif piutang (SA 505) minimal <strong>80% dari total saldo</strong> serta verifikasi pelunasan kas Januari–Februari 2024.
+          </p>
+
+          <div class="p-3.5 rounded-r-lg mb-4 border-l-4" style="background: var(--paper-muted); border-color: var(--accent-gold);">
+            <div class="font-mono-code text-xs font-bold uppercase mb-1" style="color: var(--accent-teal);">4 Rekomendasi Pengendalian Sistem ERP</div>
+            <ol class="text-xs space-y-1 list-decimal pl-4">
+              <li><strong>Credit Limit Hard-Lock:</strong> Kunci transaksi otomatis saat plafon terlampaui; hak <em>override</em> eksklusif milik Direktur Keuangan.</li>
+              <li><strong>Proof of Delivery (PoD) Locking:</strong> Faktur <em>FOB Destination</em> tidak dapat terbit sebelum PoD digital bertanda tangan pelanggan diunggah.</li>
+              <li><strong>Master Price List Enforcement:</strong> Kunci perubahan harga satuan; diskon khusus wajib persetujuan berlapis.</li>
+              <li><strong>Rekonsiliasi Mingguan BOL vs Faktur:</strong> Deteksi dini <em>unbilled shipments</em> dari urutan nomor Surat Jalan.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="page-5-right" class="page-panel hidden lg:col-span-7 right-page-surface p-5 sm:p-7">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Lab Interaktif 05 · Matriks COSO & Stempel Opini SA 705</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 10</span>
+          </div>
+
+          <!-- Dynamic SA 705 Opinion Stamp -->
+          <div class="diorama-3d mb-4">
+            <div class="flex justify-between items-center mb-2">
+              <span class="font-mono-code text-xs font-bold uppercase" style="color: var(--accent-teal);">
+                Stempel Draf Opini Auditor Independen (SA 705)
+              </span>
+              <span class="font-mono-code text-xs" id="opini-aje-count">5/5 AJE Disetujui</span>
+            </div>
+            <div class="diorama-floor">
+              <div id="sa705-stamp-card" class="p-4 rounded-lg border-2 text-center transition" style="background: #dcfce7; border-color: #15803d; color: #14532d;">
+                <div class="font-mono-code text-[11px] uppercase tracking-widest font-bold" id="sa705-kicker">Rekomendasi Opini Akhir KAP Artharaya</div>
+                <div class="font-serif-editorial text-lg sm:text-xl font-bold mt-1" id="sa705-title">
+                  OPINI WAJAR TANPA PENGECUALIAN (UNMODIFIED OPINION)
+                </div>
+                <p class="text-xs mt-1.5 mb-0" id="sa705-desc">
+                  Manajemen PT NJD menyetujui pembukuan AJE-01 s.d. AJE-05. Laporan keuangan disajikan wajar sesuai SAK/PSAK.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- COSO 5 Components Matrix -->
+          <div class="overflow-x-auto rounded border mb-3" style="border-color: var(--border-soft);">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr style="background: var(--paper-muted); border-bottom: 1.5px solid var(--border-ink);">
+                  <th class="p-2 text-left font-mono-code uppercase">Komponen COSO</th>
+                  <th class="p-2 text-left font-mono-code uppercase">Defisiensi Pengendalian PT NJD</th>
+                  <th class="p-2 text-left font-mono-code uppercase">Dampak Risiko</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y" style="border-color: var(--border-soft);">
+                <tr><td class="p-2 font-bold">1. Lingkungan Pengendalian</td><td class="p-2">Kebijakan plafon kredit diabaikan Kabag Pemasaran demi target omzet.</td><td class="p-2">Piutang macet & gagal bayar meningkat.</td></tr>
+                <tr><td class="p-2 font-bold">2. Penilaian Risiko</td><td class="p-2">Tidak ada evaluasi berkala risiko gagal bayar debitur eksed plafon.</td><td class="p-2">CKPN (Akun 11250) kurang saji.</td></tr>
+                <tr><td class="p-2 font-bold">3. Aktivitas Pengendalian</td><td class="p-2">Tidak ada <em>system lock</em> ERP saat saldo melewati plafon kredit.</td><td class="p-2">Override sepihak tanpa otorisasi kredit.</td></tr>
+                <tr><td class="p-2 font-bold">4. Informasi & Komunikasi</td><td class="p-2"><em>Master Price List</em> tidak terkunci pada modul penerbitan faktur.</td><td class="p-2">Diskon tidak sah (TRX-06 Rp12 Jt).</td></tr>
+                <tr><td class="p-2 font-bold">5. Pemantauan</td><td class="p-2">Tidak ada rekonsiliasi mingguan urutan Surat Jalan (BOL) vs Faktur.</td><td class="p-2">Pengiriman belum ditagih (TRX-05).</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Audit Risk Model Strip -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="p-2.5 rounded border text-center" style="background: var(--paper-bg); border-color: var(--border-soft);">
+              <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Inherent & Control Risk</div>
+              <div class="font-serif-editorial font-bold text-sm" style="color: var(--accent-rust);">TINGGI (HIGH)</div>
+            </div>
+            <div class="p-2.5 rounded border text-center" style="background: var(--paper-bg); border-color: var(--border-soft);">
+              <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Planned Detection Risk</div>
+              <div class="font-serif-editorial font-bold text-sm" style="color: var(--accent-teal);">SANGAT RENDAH</div>
+            </div>
+            <div class="p-2.5 rounded border text-center" style="background: var(--paper-bg); border-color: var(--border-soft);">
+              <div class="font-mono-code text-[10px] uppercase" style="color: var(--ink-sub);">Konfirmasi SA 505</div>
+              <div class="font-serif-editorial font-bold text-sm" style="color: var(--accent-sage);">≥ 80% Saldo Piutang</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =====================================================================
+             BAB 6: UJIAN SERTIFIKASI AUDITOR & EKSPOR KERTAS KERJA
+             ===================================================================== -->
+        <section id="page-6-left" class="page-panel hidden lg:col-span-5 left-page-ruled p-5 sm:p-7 border-b lg:border-b-0 lg:border-r" style="border-color: var(--border-soft);">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Bab 06 · Evaluasi & Ekspor KKP</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 11</span>
+          </div>
+
+          <h2 class="font-serif-editorial text-xl sm:text-2xl font-bold mb-3 leading-snug">
+            Sertifikasi Kompetensi Audit Siklus Penjualan & Penagihan
+          </h2>
+          <p class="text-sm leading-relaxed mb-4">
+            Selesaikan <strong>6 skenario evaluasi komprehensif</strong> di halaman sebelah yang menguji penguasaan Anda atas seluruh dokumen PT Nusantara Jaya Distrindo: rekonsiliasi GL-Subledger, arah pengujian <em>Vouching vs Tracing</em>, materialitas SA 320, pengakuan pendapatan PSAK 72, model risiko audit, dan opini SA 705.
+          </p>
+
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <div class="p-3 rounded-lg border" style="background: var(--paper-card); border-color: var(--border-soft); border-top: 3px solid var(--border-ink);">
+              <div class="font-mono-code text-[11px] uppercase" style="color: var(--ink-sub);">Skor Ujian Akhir</div>
+              <div class="font-serif-editorial text-2xl font-bold" id="final-score-disp">— / 6</div>
+              <div class="text-xs font-semibold" style="color: var(--accent-teal);" id="final-rank-disp">Belum Dinilai</div>
+            </div>
+            <div class="p-3 rounded-lg border" style="background: var(--paper-card); border-color: var(--border-soft); border-top: 3px solid var(--border-ink);">
+              <div class="font-mono-code text-[11px] uppercase" style="color: var(--ink-sub);">Stempel KKP TRX</div>
+              <div class="font-serif-editorial text-2xl font-bold" id="final-trx-disp">0 / 6</div>
+              <div class="text-xs font-semibold" style="color: var(--accent-sage);">Kertas Kerja C.100</div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-lg border" style="background: var(--paper-muted); border-color: var(--border-soft);">
+            <div class="font-mono-code text-xs font-bold uppercase mb-1.5" style="color: var(--accent-teal);">
+              Ekspor & Utilitas Kertas Kerja
+            </div>
+            <p class="text-xs mb-3 leading-relaxed">
+              Unduh rekapitulasi hasil kalibrasi materialitas, status jurnal penyesuaian AJE 01–05, dan saldo auditan PT NJD dalam format CSV siap pakai.
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="downloadKkpCsv()" class="px-3.5 py-2 rounded text-xs font-bold uppercase tracking-wider" style="background: var(--ink-main); color: var(--paper-bg);">
+                Unduh Rekap KKP (.CSV)
+              </button>
+              <button type="button" onclick="resetBookProgress()" class="px-3.5 py-2 rounded text-xs font-bold border" style="background: var(--paper-card); border-color: var(--border-soft);">
+                Reset Semua Progres
+              </button>
+            </div>
+            <div id="export-status-msg" class="text-xs font-semibold mt-2" style="color: var(--accent-sage);"></div>
+          </div>
+        </section>
+
+        <section id="page-6-right" class="page-panel hidden lg:col-span-7 right-page-surface p-5 sm:p-7">
+          <div class="flex justify-between items-center pb-2.5 mb-4 border-b-2" style="border-color: var(--border-ink);">
+            <span class="font-mono-code text-xs font-bold uppercase tracking-wider" style="color: var(--accent-teal);">Lab Interaktif 06 · 6 Tantangan Kasus PT NJD</span>
+            <span class="font-mono-code text-xs" style="color: var(--ink-sub);">Hal. 12</span>
+          </div>
+
+          <div id="quiz-items-wrapper" class="space-y-3 mb-4 max-h-[460px] overflow-y-auto pr-1"></div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t" style="border-color: var(--border-soft);">
+            <button type="button" onclick="gradeQuiz()" class="px-4 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider" style="background: var(--ink-main); color: var(--paper-bg);">
+              Periksa & Nilai Jawaban
+            </button>
+            <button type="button" onclick="clearQuiz()" class="px-3.5 py-2.5 rounded-lg text-xs font-bold border" style="background: var(--paper-card); border-color: var(--border-soft);">
+              Ulangi Ujian
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Bottom Page Turn Footer -->
+    <footer class="mt-4 p-3.5 sm:px-5 rounded-xl border flex flex-wrap items-center justify-between gap-3" style="background: var(--paper-bg); border-color: var(--border-soft);">
+      <button type="button" onclick="stepPage(-1)" id="btn-prev-page" class="px-4 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition disabled:opacity-40" style="background: var(--paper-card); border-color: var(--border-soft);">
+        ← Balik Halaman Sebelumnya
+      </button>
+
+      <div class="font-mono-code text-xs text-center" id="footer-page-indicator" style="color: var(--ink-sub);">
+        Bab 1 dari 6 (Halaman 01–02) · Gunakan tombol panah keyboard (← / →) atau usap layar untuk membalik halaman 3D
+      </div>
+
+      <button type="button" onclick="stepPage(1)" id="btn-next-page" class="px-4 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition disabled:opacity-40" style="background: var(--ink-main); color: var(--paper-bg);">
+        Balik Halaman Berikutnya →
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    /* =========================================================================
+       DATA & STATE BUKU 3D INTERAKTIF PT NUSANTARA JAYA DISTRINDO
+       ========================================================================= */
+    const STATE = {
+      page: 1,
+      totalPages: 6,
+      dark: false,
+      focusLab: false,
+      muted: false,
+      flaps: { 1: false, 2: false, 3: false, 4: false },
+      ebt: 1865000000,
+      misstat: 12000000,
+      selectedTrx: 'TRX-01',
+      trxStamps: {},
+      ajes: { aje1: true, aje2: true, aje3: true, aje4: true, aje5: true },
+      quizAnswers: {},
+      quizGraded: false
+    };
+
+    const DEBTOR_NOTES = {
+      'CUST-01': 'CUST-01 (PT Barakah Mart): Plafon Rp300 Jt | Saldo 1 Des Rp470 Jt | Penjualan Des +Rp120 Jt (INV-9101) | Pelunasan -Rp250 Jt (BKM-1201) | Saldo 31 Des Rp340 Jt. Dokumen lengkap & valid.',
+      'CUST-02': 'CUST-02 (PT Sumber Rejeki): Plafon Rp100 Jt | Saldo 1 Des Rp200 Jt | Penjualan Des +Rp185 Jt (INV-9102) | Pelunasan -Rp150 Jt | Saldo 31 Des Rp235 Jt (Umur 31–60 hr). Override kredit oleh Kabag Pemasaran → AJE-05 Rp45 Jt.',
+      'CUST-03': 'CUST-03 (CV Sentosa Jaya): Plafon Rp500 Jt | Saldo 1 Des Rp210 Jt | Penjualan Des +Rp210 Jt (INV-9103) | Saldo 31 Des Rp420 Jt. Syarat FOB Destination baru tiba 3 Jan 2024 → AJE-01 (Rp210 Jt) & AJE-02 (Rp157,5 Jt).',
+      'CUST-04': 'CUST-04 (Toko Makmur Abadi): Plafon Rp50 Jt | Saldo 1 Des Rp0 | Penjualan Des +Rp160 Jt (INV-9104) | Saldo 31 Des Rp160 Jt. Pesanan lisan tanpa PO & BOL tanpa tanda terima → Indikasi Penjualan Fiktif SA 240 (AJE-03 Rp160 Jt).',
+      'CUST-05': 'CUST-05 (PT Mitra Gemilang): Plafon Rp400 Jt | Saldo 1 Des Rp292 Jt | Penjualan Des +Rp88 Jt (INV-9105) | Saldo 31 Des Rp380 Jt. Terdapat dua isu: selisih harga Rp12 Jt (SUM) dan pengiriman BOL-4395 Rp95 Jt belum difakturkan (AJE-04).',
+      'CUST-06': 'CUST-06 (Debitur Lainnya - 10 Klien): Plafon Rp600 Jt | Saldo 1 Des Rp448 Jt | Penghapusan MEM-1299 -Rp133 Jt | Saldo 31 Des Rp315 Jt (> 90 hari).'
+    };
+
+    const TRX_SAMPLES = {
+      'TRX-01': {
+        title: 'TRX-01 — PT Barakah Mart (INV-9101 · 23 Des 2023 · Rp120.000.000)',
+        docs: [
+          { label: 'Purchase Order', ref: 'PO-8812', detail: 'PO pelanggan tertulis & disetujui resmi.', bad: false },
+          { label: 'Surat Jalan (BOL)', ref: 'BOL-4401', detail: 'FOB Destination, diterima sah 23 Des 2023.', bad: false },
+          { label: 'Faktur & Harga', ref: 'INV-9101', detail: 'Kuantitas & harga sesuai Master Price List.', bad: false }
+        ],
+        note: 'Seluruh bukti audit cocok secara matematis dan fisik. Memenuhi seluruh 7 tujuan audit transaksi Arens.',
+        expObj: 'valid',
+        expAct: 'pass'
+      },
+      'TRX-02': {
+        title: 'TRX-02 — PT Sumber Rejeki (INV-9102 · 29 Des 2023 · Rp185.000.000)',
+        docs: [
+          { label: 'Otorisasi Kredit', ref: 'OVERRIDE', detail: 'Plafon Rp100 Jt di-override Kabag Pemasaran (saldo Rp235 Jt).', bad: true },
+          { label: 'Surat Jalan (BOL)', ref: 'BOL-4402', detail: 'Barang dikirim & diterima pada 29 Des 2023.', bad: false },
+          { label: 'Faktur Penjualan', ref: 'INV-9102', detail: 'Tercatat Rp185.000.000 di Jurnal Penjualan.', bad: false }
+        ],
+        note: 'Kelemahan pemisahan tugas: bagian pemasaran menerobos limit kredit tanpa paraf Manajer Kredit → Risiko ECL PSAK 71 (AJE-05 Rp45 Jt).',
+        expObj: 'credit',
+        expAct: 'aje'
+      },
+      'TRX-03': {
+        title: 'TRX-03 — CV Sentosa Jaya (INV-9103 · 31 Des 2023 · Rp210.000.000)',
+        docs: [
+          { label: 'Syarat Pengiriman', ref: 'FOB DEST', detail: 'PO-8845 mensyaratkan FOB Destination Semarang.', bad: false },
+          { label: 'Bukti Terima (PoD)', ref: 'BOL-4403', detail: 'Barang baru tiba di lokasi pembeli 3 Jan 2024.', bad: true },
+          { label: 'Faktur Penjualan', ref: 'INV-9103', detail: 'Sudah diakui sebagai pendapatan tahun 2023.', bad: false }
+        ],
+        note: 'Pengakuan pendapatan prematur (PSAK 72). Nilai Rp210 Jt melampaui PM (Rp93,25 Jt) → Wajib AJE-01 & AJE-02.',
+        expObj: 'cutoff',
+        expAct: 'aje'
+      },
+      'TRX-04': {
+        title: 'TRX-04 — Toko Makmur Abadi (INV-9104 · 31 Des 2023 · Rp160.000.000)',
+        docs: [
+          { label: 'Purchase Order', ref: 'TIDAK ADA', detail: 'Pesanan lisan tanpa PO tertulis pelanggan.', bad: true },
+          { label: 'Surat Jalan (BOL)', ref: 'BOL-4404', detail: 'Tidak ada tanda tangan ekspedisi maupun penerima.', bad: true },
+          { label: 'Faktur Penjualan', ref: 'INV-9104', detail: 'Dicatat 31 Des 2023 menjelang tutup buku.', bad: false }
+        ],
+        note: 'Red Flag Fraud (SA 240): Vouching membuktikan ketiadaan bukti keterjadian (Occurrence) → Wajib AJE-03 (Rp160 Jt).',
+        expObj: 'occurrence',
+        expAct: 'aje'
+      },
+      'TRX-05': {
+        title: 'TRX-05 — PT Mitra Gemilang (BOL-4395 · 20 Des 2023 · Rp95.000.000)',
+        docs: [
+          { label: 'Purchase Order', ref: 'PO-8870', detail: 'Pesanan resmi pelanggan Rp95.000.000.', bad: false },
+          { label: 'Surat Jalan (BOL)', ref: 'BOL-4395', detail: 'Barang sudah dikirim & diterima 20 Des 2023.', bad: false },
+          { label: 'Faktur & Jurnal', ref: 'BELUM TERBIT', detail: 'Unbilled shipment: belum difakturkan per 31 Des.', bad: true }
+        ],
+        note: 'Temuan Tracing (Completeness): Pendapatan & piutang understated Rp95 Jt (> TE Rp69,94 Jt) → Wajib AJE-04.',
+        expObj: 'completeness',
+        expAct: 'aje'
+      },
+      'TRX-06': {
+        title: 'TRX-06 — PT Mitra Gemilang (INV-9105 · 24 Des 2023 · Rp88.000.000)',
+        docs: [
+          { label: 'PO & Surat Jalan', ref: 'BOL-4405', detail: '2.000 unit barang telah diterima pelanggan.', bad: false },
+          { label: 'Master Price List', ref: 'Rp50.000/unit', detail: 'Nilai seharusnya Rp100.000.000.', bad: false },
+          { label: 'Harga Faktur', ref: 'Rp44.000/unit', detail: 'Ditagih Rp88 Jt (selisih Rp12 Jt tanpa otorisasi).', bad: true }
+        ],
+        note: 'Deviasi Accuracy sebesar Rp12.000.000 berada di antara SUM (Rp3,50 Jt) dan TE (Rp69,94 Jt) → Dicatat ke jadwal SUM.',
+        expObj: 'accuracy',
+        expAct: 'sum'
+      }
+    };
+
+    const AJE_LIST = [
+      { id: 'aje1', code: 'AJE-01', ref: 'D.101 · TRX-03', label: 'Dr. Penjualan Bruto Rp210 Jt / Cr. Piutang CV Sentosa Jaya Rp210 Jt (PSAK 72 Cutoff)', badge: '> PM' },
+      { id: 'aje2', code: 'AJE-02', ref: 'B.102 · TRX-03', label: 'Dr. Persediaan Transit Rp157,5 Jt / Cr. HPP/COGS Rp157,5 Jt (PSAK 14)', badge: '> PM' },
+      { id: 'aje3', code: 'AJE-03', ref: 'D.102 · TRX-04', label: 'Dr. Penjualan Bruto Rp160 Jt / Cr. Piutang Toko Makmur Abadi Rp160 Jt (SA 240 Fiktif)', badge: '> PM' },
+      { id: 'aje4', code: 'AJE-04', ref: 'C.102 · TRX-05', label: 'Dr. Piutang Belum Ditagih Rp95 Jt / Cr. Penjualan Bruto Rp95 Jt (PSAK 72 Completeness)', badge: '> TE' },
+      { id: 'aje5', code: 'AJE-05', ref: 'C.105 · TRX-02', label: 'Dr. Beban Kerugian Piutang Rp45 Jt / Cr. CKPN Rp45 Jt (PSAK 71 ECL)', badge: 'Valuasi' }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        id: 'q1',
+        q: '1. Buku Pembantu Piutang (AR Subledger) PT NJD cocok tepat Rp1.850.000.000 dengan Akun 11200 di Buku Besar. Tujuan audit apakah yang terbukti?',
+        opts: [
+          'Keterjadian (Occurrence) seluruh transaksi penjualan',
+          'Posting & Pengikhtisaran (Detail Tie-in) antara Subledger dan Buku Besar',
+          'Pisah Batas (Cutoff) pengakuan pendapatan akhir tahun',
+          'Nilai Realisasi Bersih (Realizable Value) piutang'
+        ],
+        ans: 1,
+        exp: 'Kecocokan Subledger dan General Ledger membuktikan Detail Tie-in secara matematis, namun tidak menjamin bebas dari faktur fiktif atau salah pisah batas.'
+      },
+      {
+        id: 'q2',
+        q: '2. Prosedur manakah yang paling efektif mendeteksi kasus TRX-05 (pengiriman barang BOL-4395 tanggal 20 Des 2023 yang belum difakturkan)?',
+        opts: [
+          'Vouching dari Jurnal Penjualan menuju ke Faktur dan Surat Jalan',
+          'Tracing dari urutan fisik Surat Jalan (BOL) di gudang menuju ke Jurnal Penjualan',
+          'Konfirmasi negatif piutang usaha per 31 Desember',
+          'Rekalkulasi perkalian kuantitas dan harga pada faktur tercetak'
+        ],
+        ans: 1,
+        exp: 'Tracing bergerak maju dari dokumen pengiriman fisik ke jurnal untuk menguji asersi Kelengkapan (Completeness).'
+      },
+      {
+        id: 'q3',
+        q: '3. Dalam kasus TRX-03 (CV Sentosa Jaya Rp210 Jt, FOB Destination, tiba 3 Jan 2024), jurnal koreksi apa yang wajib diusulkan?',
+        opts: [
+          'AJE-01 (Dr. Penjualan / Cr. Piutang Rp210 Jt) dan AJE-02 (Dr. Persediaan Transit / Cr. COGS Rp157,5 Jt)',
+          'Cukup dicatat ke Schedule of Unadjusted Misstatements (SUM) tanpa jurnal',
+          'Tidak perlu koreksi karena faktur terbit pada 31 Desember 2023',
+          'Hanya mendebet Beban Kerugian Piutang sebesar Rp210 Jt'
+        ],
+        ans: 0,
+        exp: 'Sesuai PSAK 72 & PSAK 14, kendali FOB Destination baru beralih saat barang tiba (2024), sehingga penjualan dibatalkan dan persediaan transit diakui.'
+      },
+      {
+        id: 'q4',
+        q: '4. Mengapa deviasi harga TRX-06 sebesar Rp12.000.000 tidak dibuatkan AJE tersendiri dan dimasukkan ke jadwal SUM?',
+        opts: [
+          'Nilainya berada di bawah SUM Threshold (Rp3.496.875)',
+          'Nilainya di atas SUM Threshold (Rp3.496.875) namun di bawah Performance Materiality (Rp69.937.500)',
+          'Nilainya melampaui Planning Materiality (Rp93.250.000)',
+          'Kesalahan harga satuan bukan bagian dari siklus penjualan'
+        ],
+        ans: 1,
+        exp: 'Selisih Rp12 Jt berada pada rentang antara SUM (Rp3,50 Jt) dan TE (Rp69,94 Jt), sehingga dicatat pada Schedule of Unadjusted Misstatements (SUM).'
+      },
+      {
+        id: 'q5',
+        q: '5. Karena ditemukan kelemahan pengendalian internal material, Control Risk dinaikkan menjadi TINGGI. Bagaimana dampaknya terhadap pengujian saldo (TDB)?',
+        opts: [
+          'Planned Detection Risk dinaikkan dan konfirmasi piutang dikurangi',
+          'Planned Detection Risk diturunkan ke SANGAT RENDAH; auditor memperluas konfirmasi positif piutang (≥80% saldo) & uji kas sesudahnya',
+          'Pengujian substantif rinci saldo ditiadakan',
+          'Auditor langsung menerbitkan opini Wajar Tanpa Pengecualian'
+        ],
+        ans: 1,
+        exp: 'Sesuai Audit Risk Model (PDR = AAR / (IR × CR)), CR Tinggi menuntut PDR Sangat Rendah dan perluasan pengujian substantif saldo akhir tahun.'
+      },
+      {
+        id: 'q6',
+        q: '6. Jika manajemen PT NJD menolak membukukan AJE-01 (Rp210 Jt) dan AJE-03 (Rp160 Jt), jenis opini audit apa yang diterbitkan menurut SA 705?',
+        opts: [
+          'Opini Wajar Tanpa Pengecualian (Unmodified Opinion)',
+          'Opini Wajar Tanpa Pengecualian dengan paragraf penekanan saja',
+          'Opini Wajar Dengan Pengecualian (Qualified) atau Opini Tidak Wajar (Adverse)',
+          'Pernyataan Tidak Memberikan Opini (Disclaimer)'
+        ],
+        ans: 2,
+        exp: 'Akumulasi salah saji Rp370 Jt jauh melampaui Planning Materiality (Rp93,25 Jt) dan bersifat material serta pervasif, sehingga memerlukan opini Qualified atau Adverse.'
+      }
+    ];
+
+    /* =========================================================================
+       WEB AUDIO SYNTHESIZER (EFEK SUARA BALIK KERTAS & STEMPEL)
+       ========================================================================= */
+    let audioCtx = null;
+    function playSound(type) {
+      if (STATE.muted) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+
+        if (type === 'flip') {
+          const len = Math.floor(audioCtx.sampleRate * 0.11);
+          const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+          }
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1350, now);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          src.start(now);
+        } else if (type === 'stamp') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(195, now);
+          osc.frequency.exponentialRampToValueAtTime(72, now + 0.08);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+      } catch (e) {}
+    }
+
+    function fmtRp(val) {
+      const sign = val < 0 ? '-' : '';
+      return sign + 'Rp' + Math.round(Math.abs(val)).toLocaleString('id-ID');
+    }
+
+    /* =========================================================================
+       3D PAGE FLIP NAVIGATION & VIEW CONTROLS
+       ========================================================================= */
+    function turnToPage(targetPage) {
+      if (targetPage < 1 || targetPage > STATE.totalPages || targetPage === STATE.page) return;
+      const dir = targetPage > STATE.page ? 'flip-forward' : 'flip-backward';
+      const leaf = document.getElementById('flip-leaf');
+      if (leaf) {
+        leaf.classList.remove('flip-forward', 'flip-backward');
+        void leaf.offsetWidth; // trigger reflow
+        leaf.classList.add(dir);
+      }
+      playSound('flip');
+      STATE.page = targetPage;
+      renderPageVisibility();
+      if (targetPage === 1 && rigRenderer) {
+        setTimeout(resizeThreeRig, 60);
+      }
+    }
+
+    function stepPage(delta) {
+      turnToPage(STATE.page + delta);
+    }
+
+    function renderPageVisibility() {
+      for (let p = 1; p <= STATE.totalPages; p++) {
+        const left = document.getElementById(`page-${p}-left`);
+        const right = document.getElementById(`page-${p}-right`);
+        const tab = document.getElementById(`tab-${p}`);
+        const active = (p === STATE.page);
+
+        if (left) {
+          left.classList.toggle('hidden', !active || STATE.focusLab);
+        }
+        if (right) {
+          right.classList.toggle('hidden', !active);
+          right.classList.toggle('lg:col-span-12', STATE.focusLab);
+          right.classList.toggle('lg:col-span-7', !STATE.focusLab);
+        }
+        if (tab) {
+          tab.style.background = active ? 'var(--paper-card)' : 'var(--paper-muted)';
+          tab.style.borderColor = active ? 'var(--accent-gold)' : 'var(--border-soft)';
+        }
+      }
+
+      const prevBtn = document.getElementById('btn-prev-page');
+      const nextBtn = document.getElementById('btn-next-page');
+      const ind = document.getElementById('footer-page-indicator');
+      if (prevBtn) prevBtn.disabled = (STATE.page <= 1);
+      if (nextBtn) nextBtn.disabled = (STATE.page >= STATE.totalPages);
+      if (ind) {
+        const pLeft = String(STATE.page * 2 - 1).padStart(2, '0');
+        const pRight = String(STATE.page * 2).padStart(2, '0');
+        ind.textContent = `Bab ${STATE.page} dari ${STATE.totalPages} (Halaman ${pLeft}–${pRight}) · Gunakan panah keyboard (← / →) atau usap layar untuk membalik halaman 3D`;
+      }
+    }
+
+    function toggleTheme() {
+      STATE.dark = !STATE.dark;
+      document.documentElement.setAttribute('data-theme', STATE.dark ? 'dark' : 'light');
+      document.getElementById('lbl-theme').textContent = STATE.dark ? 'Mode Terang' : 'Mode Gelap';
+      playSound('stamp');
+    }
+
+    function toggleSound() {
+      STATE.muted = !STATE.muted;
+      document.getElementById('lbl-sound').textContent = STATE.muted ? 'Audio: Bisu' : 'Audio: Aktif';
+    }
+
+    function toggleFocusLab() {
+      STATE.focusLab = !STATE.focusLab;
+      const btn = document.getElementById('btn-focus-lab');
+      if (btn) {
+        btn.style.background = STATE.focusLab ? 'var(--accent-gold)' : 'var(--paper-card)';
+        btn.style.color = STATE.focusLab ? '#181a1d' : 'var(--ink-main)';
+      }
+      renderPageVisibility();
+      if (STATE.page === 1 && rigRenderer) setTimeout(resizeThreeRig, 60);
+      playSound('flip');
+    }
+
+    function toggleFlap(idx) {
+      STATE.flaps[idx] = !STATE.flaps[idx];
+      const box = document.getElementById(`flap-${idx}`);
+      const lbl = document.getElementById(`flap-lbl-${idx}`);
+      if (box) box.classList.toggle('open', STATE.flaps[idx]);
+      if (lbl) lbl.textContent = STATE.flaps[idx] ? 'Tutup' : 'Buka';
+      playSound('flip');
+    }
+
+    /* =========================================================================
+       BAB 1: THREE.JS ISOMETRIC PRECISION AUDIT RIG 3D
+       ========================================================================= */
+    let rigScene, rigCamera, rigRenderer, rigGroup, gantryCarriage, creditWheel, cutoffBlade, priceNeedle;
+    let rigTargetRotY = -0.58, rigTargetRotX = 0.48, rigTargetZoom = 1.0;
+    let isDraggingRig = false, prevMouse = { x: 0, y: 0 };
+
+    function initThreeRig() {
+      const container = document.getElementById('three-rig-container');
+      if (!container || typeof THREE === 'undefined') return;
+
+      const w = container.clientWidth || 560;
+      const h = container.clientHeight || 310;
+
+      rigScene = new THREE.Scene();
+      rigCamera = new THREE.PerspectiveCamera(34, w / h, 0.1, 1000);
+      rigCamera.position.set(0, 7.2, 11.5);
+      rigCamera.lookAt(0, 0.5, 0);
+
+      rigRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      rigRenderer.setSize(w, h);
+      rigRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.appendChild(rigRenderer.domElement);
+
+      // Lighting
+      const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+      rigScene.add(ambient);
+      const dirLight = new THREE.DirectionalLight(0xfff4d8, 0.95);
+      dirLight.position.set(8, 14, 10);
+      rigScene.add(dirLight);
+      const rimLight = new THREE.DirectionalLight(0x63c7d6, 0.45);
+      rimLight.position.set(-10, 6, -8);
+      rigScene.add(rimLight);
+
+      rigGroup = new THREE.Group();
+      rigScene.add(rigGroup);
+
+      // Grid helper
+      const grid = new THREE.GridHelper(14, 14, 0x2a3f4a, 0x1a2830);
+      grid.position.y = -0.35;
+      rigGroup.add(grid);
+
+      // Materials
+      const matBase = new THREE.MeshStandardMaterial({ color: 0x1c2b33, roughness: 0.55, metalness: 0.4 });
+      const matSteel = new THREE.MeshStandardMaterial({ color: 0x607d8b, roughness: 0.3, metalness: 0.75 });
+      const matBrass = new THREE.MeshStandardMaterial({ color: 0xe8b954, roughness: 0.32, metalness: 0.72 });
+      const matTeal = new THREE.MeshStandardMaterial({ color: 0x36b5c9, roughness: 0.35, metalness: 0.3 });
+      const matRed = new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.35, metalness: 0.25 });
+      const matSage = new THREE.MeshStandardMaterial({ color: 0x52c494, roughness: 0.35, metalness: 0.25 });
+
+      // 1. Baseplate & 4 Leveling Feet (GL 11200 & AR Subledger Rp1,850 M)
+      const base = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.35, 5.2), matBase);
+      rigGroup.add(base);
+
+      [[-3.8, -2.2], [3.8, -2.2], [-3.8, 2.2], [3.8, 2.2]].forEach(([fx, fz]) => {
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.25, 16), matSteel);
+        foot.position.set(fx, -0.25, fz);
+        rigGroup.add(foot);
+      });
+
+      // 2. Dual-Rail Gantry System (Vouching & Tracing)
+      [-0.5, 0.7].forEach((rz) => {
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 7.2, 16), matSteel);
+        rail.rotation.z = Math.PI / 2;
+        rail.position.set(0, 1.05, rz);
+        rigGroup.add(rail);
+      });
+      [-3.5, 3.5].forEach((sx) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.1, 1.8), matSteel);
+        post.position.set(sx, 0.7, 0.1);
+        rigGroup.add(post);
+      });
+
+      gantryCarriage = new THREE.Group();
+      const carBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 1.65), matTeal);
+      carBody.position.y = 1.15;
+      gantryCarriage.add(carBody);
+      const scannerLens = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 16), matBrass);
+      scannerLens.position.y = 1.45;
+      gantryCarriage.add(scannerLens);
+      rigGroup.add(gantryCarriage);
+
+      // 3. Credit Control Valve Tower C1 (Left Rear - TRX-02)
+      const valveBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 1.2), matSteel);
+      valveBase.position.set(-2.9, 0.6, -1.6);
+      rigGroup.add(valveBase);
+      const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.7, 12), matBrass);
+      valveStem.position.set(-2.9, 1.3, -1.6);
+      rigGroup.add(valveStem);
+      creditWheel = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 12, 24), matRed);
+      creditWheel.rotation.x = Math.PI / 2;
+      creditWheel.position.set(-2.9, 1.65, -1.6);
+      rigGroup.add(creditWheel);
+
+      // 4. Cutoff Gate Barrier C5 (Center Rear - TRX-03 FOB Destination)
+      [-0.65, 0.65].forEach((gx) => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.1, 0.35), matSteel);
+        col.position.set(gx, 1.2, -1.6);
+        rigGroup.add(col);
+      });
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.25, 0.45), matSteel);
+      topBeam.position.set(0, 2.3, -1.6);
+      rigGroup.add(topBeam);
+      cutoffBlade = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.95, 0.14), matRed);
+      cutoffBlade.position.set(0, 0.85, -1.6);
+      rigGroup.add(cutoffBlade);
+
+      // 5. Price Calibration Dial C7 (Right Rear - TRX-06)
+      const dialStand = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 1.2), matSteel);
+      dialStand.position.set(2.9, 0.55, -1.6);
+      rigGroup.add(dialStand);
+      const dialDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.22, 24), matBrass);
+      dialDisc.position.set(2.9, 1.02, -1.6);
+      rigGroup.add(dialDisc);
+      priceNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.08), matRed);
+      priceNeedle.position.set(3.05, 1.18, -1.6);
+      rigGroup.add(priceNeedle);
+
+      // 6. Front AJE-01..05 Filtration Levers
+      for (let i = 0; i < 5; i++) {
+        const lx = -2.6 + i * 1.3;
+        const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.55, 12), matSage);
+        lever.position.set(lx, 0.45, 1.85);
+        lever.rotation.x = 0.28;
+        rigGroup.add(lever);
+      }
+
+      // Mouse & Touch Orbit Controls
+      const dom = rigRenderer.domElement;
+      dom.addEventListener('mousedown', (e) => { isDraggingRig = true; prevMouse = { x: e.clientX, y: e.clientY }; });
+      window.addEventListener('mouseup', () => { isDraggingRig = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDraggingRig) return;
+        rigTargetRotY += (e.clientX - prevMouse.x) * 0.008;
+        rigTargetRotX = Math.max(0.15, Math.min(1.15, rigTargetRotX + (e.clientY - prevMouse.y) * 0.006));
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+      dom.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) { isDraggingRig = true; prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+      }, { passive: true });
+      dom.addEventListener('touchmove', (e) => {
+        if (!isDraggingRig || !e.touches[0]) return;
+        rigTargetRotY += (e.touches[0].clientX - prevMouse.x) * 0.01;
+        rigTargetRotX = Math.max(0.15, Math.min(1.15, rigTargetRotX + (e.touches[0].clientY - prevMouse.y) * 0.008));
+        prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }, { passive: true });
+      dom.addEventListener('touchend', () => { isDraggingRig = false; }, { passive: true });
+
+      window.addEventListener('resize', resizeThreeRig);
+      animateThreeRig();
+    }
+
+    function resizeThreeRig() {
+      const container = document.getElementById('three-rig-container');
+      if (!container || !rigRenderer || !rigCamera) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w > 0 && h > 0) {
+        rigCamera.aspect = w / h;
+        rigCamera.updateProjectionMatrix();
+        rigRenderer.setSize(w, h);
+      }
+    }
+
+    function focusRigPart(part) {
+      const hud = document.getElementById('rig-hud-title');
+      if (part === 'valve') {
+        rigTargetRotY = -0.95; rigTargetRotX = 0.55; rigTargetZoom = 1.25;
+        if (hud) hud.textContent = 'KATUP KREDIT (C1): Override Plafon Rp235 Jt vs Limit Rp100 Jt (TRX-02)';
+      } else if (part === 'gate') {
+        rigTargetRotY = -0.15; rigTargetRotX = 0.45; rigTargetZoom = 1.25;
+        if (hud) hud.textContent = 'GERBANG CUTOFF (C5): FOB Destination Tiba 3 Jan 2024 (TRX-03 Rp210 Jt)';
+      } else if (part === 'gantry') {
+        rigTargetRotY = -0.45; rigTargetRotX = 0.68; rigTargetZoom = 1.18;
+        if (hud) hud.textContent = 'KERETA REL GANDA: Vouching (TRX-04 Fiktif) & Tracing (TRX-05 Unbilled)';
+      } else if (part === 'dial') {
+        rigTargetRotY = 0.65; rigTargetRotX = 0.52; rigTargetZoom = 1.25;
+        if (hud) hud.textContent = 'DIAL HARGA (C7): Harga Faktur Rp44.000 vs Master Rp50.000 (TRX-06 SUM)';
+      } else {
+        rigTargetRotY = -0.58; rigTargetRotX = 0.48; rigTargetZoom = 1.0;
+        if (hud) hud.textContent = 'RIG PRESISI PT NJD: Siap Inspeksi (Baseplate GL 11200 = Rp1,850 M)';
+      }
+      playSound('stamp');
+    }
+
+    function animateThreeRig() {
+      requestAnimationFrame(animateThreeRig);
+      if (!rigRenderer || !rigScene || !rigCamera || !rigGroup) return;
+      const t = performance.now() * 0.0015;
+      rigGroup.rotation.y += (rigTargetRotY - rigGroup.rotation.y) * 0.08;
+      rigGroup.rotation.x += (rigTargetRotX - rigGroup.rotation.x) * 0.08;
+      rigGroup.scale.setScalar(rigGroup.scale.x + (rigTargetZoom - rigGroup.scale.x) * 0.08);
+
+      if (gantryCarriage) gantryCarriage.position.x = Math.sin(t) * 2.5;
+      if (creditWheel) creditWheel.rotation.z = t * 1.4;
+      if (cutoffBlade) cutoffBlade.position.y = 0.95 + Math.sin(t * 1.8) * 0.25;
+      if (priceNeedle) priceNeedle.rotation.y = Math.cos(t * 2.1) * 0.7;
+
+      rigRenderer.render(rigScene, rigCamera);
+    }
+
+    function switchCh1Sub(key) {
+      ['lk', 'gl', 'sub'].forEach((k) => {
+        const panel = document.getElementById(`ch1-sub-${k}`);
+        const btn = document.getElementById(`ch1-btn-${k}`);
+        const active = (k === key);
+        if (panel) panel.classList.toggle('hidden', !active);
+        if (btn) {
+          btn.style.background = active ? 'var(--ink-main)' : 'var(--paper-muted)';
+          btn.style.color = active ? 'var(--paper-bg)' : 'var(--ink-main)';
+        }
+      });
+      playSound('flip');
+    }
+
+    function showDebtorNote(code) {
+      const box = document.getElementById('debtor-inspector-note');
+      if (box && DEBTOR_NOTES[code]) {
+        box.textContent = DEBTOR_NOTES[code];
+        playSound('stamp');
+      }
+    }
+
+    /* =========================================================================
+       BAB 2: DIRECTION OF TESTS & KALKULATOR SA 320
+       ========================================================================= */
+    function simulateRail(dir) {
+      const out = document.getElementById('rail-sim-output');
+      [1, 2, 3, 4].forEach((n) => {
+        const el = document.getElementById(`rail-node-${n}`);
+        if (el) el.classList.remove('active');
+      });
+
+      if (dir === 'vouching') {
+        [4, 3, 2, 1].forEach((n, idx) => {
+          setTimeout(() => {
+            const el = document.getElementById(`rail-node-${n}`);
+            if (el) el.classList.add('active');
+          }, idx * 120);
+        });
+        if (out) {
+          out.innerHTML = '<strong>Vouching (Jurnal → Faktur → BOL → PO):</strong> Auditor menarik mundur sampel INV-9104 dan menemukan <em>PO fisik tidak ada & BOL-4404 tanpa tanda terima!</em> → <strong>Membongkar TRX-04 Penjualan Fiktif Rp160 Jt (Occurrence).</strong>';
+        }
+      } else {
+        [1, 2, 3, 4].forEach((n, idx) => {
+          setTimeout(() => {
+            const el = document.getElementById(`rail-node-${n}`);
+            if (el) el.classList.add('active');
+          }, idx * 120);
+        });
+        if (out) {
+          out.innerHTML = '<strong>Tracing (BOL → Faktur → Jurnal → GL):</strong> Auditor menelusuri maju urutan Surat Jalan dan menemukan <em>BOL-4395 (20 Des 2023) sudah diterima PT Mitra Gemilang namun belum difakturkan!</em> → <strong>Mendeteksi TRX-05 Unbilled Shipment Rp95 Jt (Completeness).</strong>';
+        }
+      }
+      playSound('stamp');
+    }
+
+    function updateMatCalc(newEbt, newErr) {
+      if (newEbt !== null) STATE.ebt = Number(newEbt);
+      if (newErr !== null) STATE.misstat = Number(newErr);
+
+      const pm = STATE.ebt * 0.05;
+      const te = pm * 0.75;
+      const sum = te * 0.05;
+
+      document.getElementById('mat-ebt-disp').textContent = fmtRp(STATE.ebt);
+      document.getElementById('mat-err-disp').textContent = fmtRp(STATE.misstat);
+      document.getElementById('mat-pm-val').textContent = fmtRp(pm);
+      document.getElementById('mat-te-val').textContent = fmtRp(te);
+      document.getElementById('mat-sum-val').textContent = fmtRp(sum);
+
+      const verdict = document.getElementById('mat-verdict-box');
+      if (STATE.misstat <= sum) {
+        verdict.innerHTML = `<span class="px-2 py-0.5 rounded font-mono-code font-bold mr-1" style="background:#dcfce7;color:#166534;">TRIVIAL</span> Selisih <strong>${fmtRp(STATE.misstat)}</strong> ≤ SUM (${fmtRp(sum)}). Diabaikan (<em>clearly inconsequential</em>).`;
+      } else if (STATE.misstat <= te) {
+        verdict.innerHTML = `<span class="px-2 py-0.5 rounded font-mono-code font-bold mr-1" style="background:#fef3c7;color:#92400e;">CATAT DI SUM</span> Selisih <strong>${fmtRp(STATE.misstat)}</strong> berada di antara SUM (${fmtRp(sum)}) dan TE (${fmtRp(te)}). Masuk ke rekapitulasi <em>Unadjusted Misstatements</em>.`;
+      } else {
+        verdict.innerHTML = `<span class="px-2 py-0.5 rounded font-mono-code font-bold mr-1" style="background:#fee2e2;color:#991b1b;">WAJIB AJE</span> Selisih <strong>${fmtRp(STATE.misstat)}</strong> melampaui Performance Materiality (${fmtRp(te)})! Wajib menerbitkan Usulan Jurnal Penyesuaian (Proposed AJE) & memperluas sampel.`;
+      }
+    }
+
+    function resetMatCalc() {
+      document.getElementById('mat-ebt-slider').value = 1865000000;
+      document.getElementById('mat-err-slider').value = 12000000;
+      updateMatCalc(1865000000, 12000000);
+      playSound('flip');
+    }
+
+    function setErrPreset(val) {
+      document.getElementById('mat-err-slider').value = val;
+      updateMatCalc(null, val);
+      playSound('stamp');
+    }
+
+    /* =========================================================================
+       BAB 3: LAB FORENSIK TRX-01–06
+       ========================================================================= */
+    function selectTrxSample(trxId) {
+      STATE.selectedTrx = trxId;
+      renderTrxPanel();
+      playSound('flip');
+    }
+
+    function renderTrxPanel() {
+      const id = STATE.selectedTrx;
+      const data = TRX_SAMPLES[id];
+      if (!data) return;
+
+      Object.keys(TRX_SAMPLES).forEach((k) => {
+        const btn = document.getElementById(`trx-btn-${k}`);
+        if (btn) {
+          const active = (k === id);
+          btn.style.background = active ? 'var(--paper-card)' : 'var(--paper-muted)';
+          btn.style.borderColor = active ? 'var(--border-ink)' : 'var(--border-soft)';
+          btn.style.boxShadow = active ? '3px 3px 0 var(--accent-gold)' : 'none';
+        }
+      });
+
+      document.getElementById('trx-diorama-title').textContent = `Berkas 3D: ${data.title}`;
+      document.getElementById('trx-docs-grid').innerHTML = data.docs.map((d) => `
+        <div class="p-2.5 rounded border-t-4 border" style="background: ${d.bad ? 'rgba(239,68,68,0.08)' : 'var(--paper-card)'}; border-color: var(--border-soft); border-top-color: ${d.bad ? 'var(--accent-rust)' : 'var(--accent-teal)'};">
+          <div class="font-mono-code text-[10px] uppercase font-bold" style="color: ${d.bad ? 'var(--accent-rust)' : 'var(--accent-teal)'};">${d.label}</div>
+          <div class="font-mono-code font-bold text-xs my-0.5">${d.ref}</div>
+          <div class="text-[11px] leading-snug">${d.detail}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('trx-forensic-note').innerHTML = `<strong>Hasil Analisis KKP:</strong> ${data.note}`;
+
+      const stamp = STATE.trxStamps[id];
+      const badge = document.getElementById('trx-stamp-status');
+      const selObj = document.getElementById('trx-sel-obj');
+      const selAct = document.getElementById('trx-sel-act');
+      const msg = document.getElementById('trx-stamp-msg');
+
+      selObj.value = stamp ? stamp.obj : '';
+      selAct.value = stamp ? stamp.act : '';
+
+      if (stamp && stamp.ok) {
+        badge.textContent = 'Stempel Sah ✓';
+        badge.style.background = '#dcfce7';
+        badge.style.color = '#166534';
+        msg.style.color = 'var(--accent-sage)';
+        msg.textContent = 'Evaluasi tepat dan telah distempel ke KKP C.100!';
+      } else if (stamp) {
+        badge.textContent = 'Perlu Koreksi';
+        badge.style.background = '#fee2e2';
+        badge.style.color = '#991b1b';
+        msg.style.color = 'var(--accent-rust)';
+        msg.textContent = 'Kombinasi asersi atau keputusan materialitas belum tepat.';
+      } else {
+        badge.textContent = 'Belum Distempel';
+        badge.style.background = '#e0f2fe';
+        badge.style.color = '#075985';
+        msg.textContent = '';
+      }
+    }
+
+    function verifyTrxStamp() {
+      const id = STATE.selectedTrx;
+      const data = TRX_SAMPLES[id];
+      const obj = document.getElementById('trx-sel-obj').value;
+      const act = document.getElementById('trx-sel-act').value;
+      const msg = document.getElementById('trx-stamp-msg');
+      if (!obj || !act) {
+        msg.style.color = 'var(--accent-rust)';
+        msg.textContent = 'Pilih Asersi dan Tindakan Materialitas terlebih dahulu.';
+        return;
+      }
+      STATE.trxStamps[id] = { obj, act, ok: (obj === data.expObj && act === data.expAct) };
+      playSound('stamp');
+      renderTrxPanel();
+      updateHeaderTelemetry();
+    }
+
+    function autoStampAllTrx() {
+      Object.keys(TRX_SAMPLES).forEach((k) => {
+        STATE.trxStamps[k] = { obj: TRX_SAMPLES[k].expObj, act: TRX_SAMPLES[k].expAct, ok: true };
+      });
+      playSound('stamp');
+      renderTrxPanel();
+      updateHeaderTelemetry();
+    }
+
+    /* =========================================================================
+       BAB 4 & 5: AJE 01-05, LEAD SCHEDULE C-100 & OPINI SA 705
+       ========================================================================= */
+    function renderAjeAndLeadSchedule() {
+      const container = document.getElementById('aje-switches-container');
+      if (container) {
+        container.innerHTML = AJE_LIST.map((item) => `
+          <label class="flex items-start justify-between gap-2.5 p-2.5 rounded-lg border cursor-pointer" style="background: var(--paper-bg); border-color: var(--border-soft);">
+            <div class="flex items-start gap-2.5">
+              <input type="checkbox" ${STATE.ajes[item.id] ? 'checked' : ''} onchange="toggleSingleAje('${item.id}', this.checked)" class="mt-1 w-4 h-4 accent-teal-700 cursor-pointer" />
+              <div class="text-xs">
+                <div class="font-mono-code font-bold" style="color: var(--accent-teal);">${item.code} (${item.ref})</div>
+                <div>${item.label}</div>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded font-mono-code text-[10px] font-bold shrink-0" style="background: var(--paper-muted);">${item.badge}</span>
+          </label>
+        `).join('');
+      }
+
+      const a = STATE.ajes;
+      const arCorr = (a.aje1 ? -210000000 : 0) + (a.aje3 ? -160000000 : 0) + (a.aje4 ? 95000000 : 0);
+      const ckpnCorr = a.aje5 ? -45000000 : 0;
+      const salesCorr = (a.aje1 ? -210000000 : 0) + (a.aje3 ? -160000000 : 0) + (a.aje4 ? 95000000 : 0);
+      const transitCorr = a.aje2 ? 157500000 : 0;
+      const cogsCorr = a.aje2 ? -157500000 : 0;
+      const badDebtCorr = a.aje5 ? 45000000 : 0;
+
+      const ebtNetCorr = salesCorr - cogsCorr - badDebtCorr;
+      const ebtAdj = 1865000000 + ebtNetCorr;
+
+      const rows = [
+        { name: '11200/210 Piutang Usaha Bruto', unadj: 1850000000, corr: arCorr, adj: 1850000000 + arCorr },
+        { name: '11250 Cadangan Kerugian Piutang', unadj: -92500000, corr: ckpnCorr, adj: -92500000 + ckpnCorr },
+        { name: '41100 Penjualan Kredit Bruto', unadj: 14650000000, corr: salesCorr, adj: 14650000000 + salesCorr },
+        { name: '11300 Persediaan Barang Transit', unadj: 0, corr: transitCorr, adj: transitCorr },
+        { name: '51100 Beban Pokok Penjualan (COGS)', unadj: 10800000000, corr: cogsCorr, adj: 10800000000 + cogsCorr },
+        { name: '61200 Beban Kerugian Piutang', unadj: 85000000, corr: badDebtCorr, adj: 85000000 + badDebtCorr },
+        { name: 'LABA SEBELUM PAJAK (EBT)', unadj: 1865000000, corr: ebtNetCorr, adj: ebtAdj, total: true }
+      ];
+
+      const tbody = document.getElementById('lead-c100-tbody');
+      if (tbody) {
+        tbody.innerHTML = rows.map((r) => `
+          <tr class="${r.total ? 'font-bold' : ''}" style="${r.total ? 'background: var(--paper-muted);' : ''}">
+            <td class="p-2">${r.name}</td>
+            <td class="p-2 text-right font-mono-code">${fmtRp(r.unadj)}</td>
+            <td class="p-2 text-right font-mono-code" style="color: ${r.corr < 0 ? 'var(--accent-rust)' : (r.corr > 0 ? 'var(--accent-sage)' : 'inherit')};">${r.corr === 0 ? '—' : fmtRp(r.corr)}</td>
+            <td class="p-2 text-right font-mono-code">${fmtRp(r.adj)}</td>
+          </tr>
+        `).join('');
+      }
+
+      // Update SA 705 Opinion Stamp
+      const activeCount = Object.values(a).filter(Boolean).length;
+      const countLbl = document.getElementById('opini-aje-count');
+      if (countLbl) countLbl.textContent = `${activeCount}/5 AJE Disetujui`;
+
+      const stampCard = document.getElementById('sa705-stamp-card');
+      const stampTitle = document.getElementById('sa705-title');
+      const stampDesc = document.getElementById('sa705-desc');
+      if (stampCard && stampTitle && stampDesc) {
+        if (activeCount === 5) {
+          stampCard.style.background = '#dcfce7';
+          stampCard.style.borderColor = '#15803d';
+          stampCard.style.color = '#14532d';
+          stampTitle.textContent = 'OPINI WAJAR TANPA PENGECUALIAN (UNMODIFIED OPINION)';
+          stampDesc.textContent = 'Seluruh usulan AJE-01 s.d. AJE-05 dibukukan manajemen. Sisa salah saji hanya TRX-06 (Rp12 Jt) di SUM di bawah TE.';
+        } else if (!a.aje1 && !a.aje3) {
+          stampCard.style.background = '#fee2e2';
+          stampCard.style.borderColor = '#b91c1c';
+          stampCard.style.color = '#7f1d1d';
+          stampTitle.textContent = 'OPINI TIDAK WAJAR (ADVERSE) / WAJAR DENGAN PENGECUALIAN (SA 705)';
+          stampDesc.textContent = 'Manajemen menolak AJE-01 (Rp210 Jt) & AJE-03 (Rp160 Jt). Total salah saji Rp370 Jt (4x Planning Materiality) berdampak material dan pervasif.';
+        } else {
+          stampCard.style.background = '#fef3c7';
+          stampCard.style.borderColor = '#b45309';
+          stampCard.style.color = '#78350f';
+          stampTitle.textContent = 'OPINI WAJAR DENGAN PENGECUALIAN (QUALIFIED OPINION — SA 705)';
+          stampDesc.textContent = 'Sebagian usulan AJE material ditolak manajemen sehingga laporan keuangan masih mengandung salah saji di atas Performance Materiality.';
+        }
+      }
+      updateHeaderTelemetry();
+    }
+
+    function toggleSingleAje(key, val) {
+      STATE.ajes[key] = val;
+      playSound('stamp');
+      renderAjeAndLeadSchedule();
+    }
+
+    function setAjeBatch(mode) {
+      if (mode === 'all') {
+        STATE.ajes = { aje1: true, aje2: true, aje3: true, aje4: true, aje5: true };
+      } else if (mode === 'none') {
+        STATE.ajes = { aje1: false, aje2: false, aje3: false, aje4: false, aje5: false };
+      } else if (mode === 'reject13') {
+        STATE.ajes = { aje1: false, aje2: false, aje3: false, aje4: true, aje5: true };
+      }
+      playSound('flip');
+      renderAjeAndLeadSchedule();
+    }
+
+    /* =========================================================================
+       BAB 6: UJIAN SERTIFIKASI & EKSPOR CSV
+       ========================================================================= */
+    function renderQuizBank() {
+      const wrap = document.getElementById('quiz-items-wrapper');
+      if (!wrap) return;
+      wrap.innerHTML = QUIZ_BANK.map((item) => {
+        const chosen = STATE.quizAnswers[item.id];
+        return `
+          <div class="p-3.5 rounded-lg border" style="background: var(--paper-bg); border-color: var(--border-soft);">
+            <div class="text-xs sm:text-sm font-bold mb-2">${item.q}</div>
+            <div class="space-y-1.5">
+              ${item.opts.map((opt, idx) => {
+                let bg = 'var(--paper-card)';
+                let border = 'var(--border-soft)';
+                if (STATE.quizGraded) {
+                  if (idx === item.ans) { bg = '#dcfce7'; border = '#15803d'; }
+                  else if (chosen === idx) { bg = '#fee2e2'; border = '#b91c1c'; }
+                } else if (chosen === idx) {
+                  bg = '#e0f2fe';
+                  border = '#0284c7';
+                }
+                return `
+                  <button type="button" onclick="pickQuizOpt('${item.id}', ${idx})" class="w-full text-left p-2 rounded border text-xs transition" style="background: ${bg}; border-color: ${border};">
+                    ${opt}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            ${STATE.quizGraded ? `
+              <div class="mt-2 p-2 rounded text-xs border-l-4" style="background: var(--paper-card); border-color: ${chosen === item.ans ? 'var(--accent-sage)' : 'var(--accent-rust)'};">
+                <strong>${chosen === item.ans ? 'Tepat:' : 'Pembahasan:'}</strong> ${item.exp}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function pickQuizOpt(qId, idx) {
+      if (STATE.quizGraded) return;
+      STATE.quizAnswers[qId] = idx;
+      playSound('stamp');
+      renderQuizBank();
+    }
+
+    function gradeQuiz() {
+      STATE.quizGraded = true;
+      let score = 0;
+      QUIZ_BANK.forEach((q) => { if (STATE.quizAnswers[q.id] === q.ans) score++; });
+
+      const scoreDisp = document.getElementById('final-score-disp');
+      const rankDisp = document.getElementById('final-rank-disp');
+      if (scoreDisp) scoreDisp.textContent = `${score} / 6`;
+      if (rankDisp) {
+        rankDisp.textContent = score >= 5 ? 'Partner Audit Bersertifikat' : (score >= 3 ? 'Auditor Senior' : 'Auditor Junior');
+      }
+      playSound('stamp');
+      renderQuizBank();
+      updateHeaderTelemetry();
+    }
+
+    function clearQuiz() {
+      STATE.quizAnswers = {};
+      STATE.quizGraded = false;
+      document.getElementById('final-score-disp').textContent = '— / 6';
+      document.getElementById('final-rank-disp').textContent = 'Belum Dinilai';
+      playSound('flip');
+      renderQuizBank();
+      updateHeaderTelemetry();
+    }
+
+    function updateHeaderTelemetry() {
+      const trxDone = Object.values(STATE.trxStamps).filter((v) => v && v.ok).length;
+      const ajeDone = Object.values(STATE.ajes).filter(Boolean).length;
+      let scoreTxt = '—';
+      if (STATE.quizGraded) {
+        let s = 0;
+        QUIZ_BANK.forEach((q) => { if (STATE.quizAnswers[q.id] === q.ans) s++; });
+        scoreTxt = `${s}/6`;
+      }
+      const pill = document.getElementById('global-progress-pill');
+      if (pill) pill.textContent = `KKP Stempel: ${trxDone}/6 · AJE Aktif: ${ajeDone}/5 · Skor Ujian: ${scoreTxt}`;
+      const trxCard = document.getElementById('final-trx-disp');
+      if (trxCard) trxCard.textContent = `${trxDone} / 6`;
+    }
+
+    function downloadKkpCsv() {
+      const a = STATE.ajes;
+      const lines = [
+        'KERTAS KERJA PEMERIKSAAN (KKP C-100) - PT NUSANTARA JAYA DISTRINDO (31 DES 2023)',
+        'Parameter,Nilai',
+        `Laba Sebelum Pajak Unaudited,${STATE.ebt}`,
+        `Planning Materiality (5%),${Math.round(STATE.ebt * 0.05)}`,
+        `Performance Materiality / TE (75% PM),${Math.round(STATE.ebt * 0.05 * 0.75)}`,
+        `SUM Threshold (5% TE),${Math.round(STATE.ebt * 0.05 * 0.75 * 0.05)}`,
+        `AJE-01 (Cutoff TRX-03 Rp210 Jt),${a.aje1 ? 'Disetujui' : 'Ditolak'}`,
+        `AJE-02 (Persediaan Transit Rp157.5 Jt),${a.aje2 ? 'Disetujui' : 'Ditolak'}`,
+        `AJE-03 (Penjualan Fiktif TRX-04 Rp160 Jt),${a.aje3 ? 'Disetujui' : 'Ditolak'}`,
+        `AJE-04 (Unbilled Shipment TRX-05 Rp95 Jt),${a.aje4 ? 'Disetujui' : 'Ditolak'}`,
+        `AJE-05 (Tambahan CKPN TRX-02 Rp45 Jt),${a.aje5 ? 'Disetujui' : 'Ditolak'}`
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'KKP_Audit_Penjualan_PT_NJD_2023.csv';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      document.getElementById('export-status-msg').textContent = 'File KKP_Audit_Penjualan_PT_NJD_2023.csv berhasil diunduh.';
+      playSound('stamp');
+    }
+
+    function resetBookProgress() {
+      STATE.trxStamps = {};
+      STATE.ajes = { aje1: true, aje2: true, aje3: true, aje4: true, aje5: true };
+      clearQuiz();
+      resetMatCalc();
+      renderTrxPanel();
+      renderAjeAndLeadSchedule();
+      updateHeaderTelemetry();
+      document.getElementById('export-status-msg').textContent = 'Seluruh progres kertas kerja telah diatur ulang.';
+      turnToPage(1);
+    }
+
+    /* =========================================================================
+       KEYBOARD & TOUCH SWIPE PAGE TURNING
+       ========================================================================= */
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === 'ArrowRight') stepPage(1);
+      if (e.key === 'ArrowLeft') stepPage(-1);
+    });
+
+    let touchStartX = 0;
+    const bookEl = document.getElementById('book-wrapper');
+    if (bookEl) {
+      bookEl.addEventListener('touchstart', (e) => {
+        if (e.target.closest('#three-rig-container')) return;
+        if (e.changedTouches[0]) touchStartX = e.changedTouches[0].clientX;
+      }, { passive: true });
+      bookEl.addEventListener('touchend', (e) => {
+        if (e.target.closest('#three-rig-container')) return;
+        if (e.changedTouches[0]) {
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          if (Math.abs(dx) > 75) stepPage(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
+
+    /* =========================================================================
+       INITIALIZATION
+       ========================================================================= */
+    window.onload = function () {
+      initThreeRig();
+      updateMatCalc(1865000000, 12000000);
+      renderTrxPanel();
+      renderAjeAndLeadSchedule();
+      renderQuizBank();
+      renderPageVisibility();
+      updateHeaderTelemetry();
+    };
+  </script>
+</body>
+</html>
